@@ -7,6 +7,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
+import android.view.RoundedCorner
 import android.view.View.MeasureSpec
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
@@ -532,5 +533,24 @@ class TypingTest {
             .build()
         view.onApplyWindowInsets(insets)
         assertEquals(63, view.paddingBottom)
+    }
+
+    @Test
+    fun `the lowest keys end above the screen's curve`() {
+        open()
+        fun lowest(radius: Int): Int {
+            val insets = WindowInsets.Builder().setInsets(WindowInsets.Type.navigationBars(), Insets.of(0, 0, 0, 63))
+            for (corner in listOf(RoundedCorner.POSITION_BOTTOM_LEFT, RoundedCorner.POSITION_BOTTOM_RIGHT)) {
+                insets.setRoundedCorner(corner, RoundedCorner(corner, radius, radius, view.height - radius))
+            }
+            view.onApplyWindowInsets(insets.build())
+            return view.keyboardTop + view.keyboard.keys.maxOf { it.y + it.height }
+        }
+        val square = lowest(0)
+        assertTrue(square <= view.height - 63)
+        assertEquals("a small curve ends below the keys anyway", square, lowest(40))
+        assertEquals(view.height - 150, lowest(150))
+        tap("g")
+        assertEquals("g", text)
     }
 }

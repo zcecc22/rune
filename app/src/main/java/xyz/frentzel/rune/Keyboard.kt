@@ -26,6 +26,9 @@ class Metrics(res: Resources, val width: Int) {
     private val verticalGap: Float
     private val horizontalGap: Float
     private val rowHeight: Float
+
+    /** From the lowest keys' lower edge to the keyboard's. */
+    val below: Int
     private val landscape = res.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     init {
@@ -44,6 +47,7 @@ class Metrics(res: Resources, val width: Int) {
         gap = (verticalGap * height).toInt()
         horizontalGap = res.getFraction(R.fraction.key_horizontal_gap, 1, 1) * width
         rowHeight = (height - top - bottom + gap) * (1f / ROWS)
+        below = height - (top + (ROWS - 1) * rowHeight).roundToInt() - (rowHeight - gap).toInt()
     }
 
     /** Number and phone [pad]s leave a tenth free on both sides in landscape. */

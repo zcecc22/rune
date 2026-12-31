@@ -15,6 +15,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.view.MotionEvent
+import android.view.RoundedCorner
 import android.view.View
 import android.view.WindowInsets
 import kotlin.math.max
@@ -66,8 +67,15 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
 
     override val keyboard get() = checkNotNull(current)
 
-    /** The keyboard's upper edge in this view. */
-    val keyboardTop get() = height - paddingBottom - (metrics?.height ?: 0)
+    /** How far up the screen's lower corners curve. */
+    private var curve = 0
+
+    /** The keyboard's upper edge in this view. The lowest keys end where the screen starts to curve, or higher. */
+    val keyboardTop: Int
+        get() {
+            val metrics = metrics ?: return height - paddingBottom
+            return height - maxOf(paddingBottom, curve - metrics.below) - metrics.height
+        }
 
     fun show(field: Field, page: Page, shift: Shift) {
         this.field = field
@@ -95,6 +103,10 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
         // hide it: 24 dp from Android 15. Before that Android gives keyboards the buttons' 48 dp for it.
         val handle = insets.getInsetsIgnoringVisibility(WindowInsets.Type.navigationBars())
         setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, handle.bottom))
+        curve = maxOf(
+            insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_LEFT)?.radius ?: 0,
+            insets.getRoundedCorner(RoundedCorner.POSITION_BOTTOM_RIGHT)?.radius ?: 0,
+        )
         remeasure()
         return insets
     }

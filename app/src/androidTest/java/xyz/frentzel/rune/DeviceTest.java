@@ -68,11 +68,11 @@ public final class DeviceTest extends Instrumentation {
         }
         SystemClock.sleep(1000);
 
-        tap(0.55f, 1); // H, a capital by itself
+        tap(0.6f, 1); // H, a capital by itself
         tap(0.75f, 0); // i
         expect("Hi");
         tap(0.07f, 3); // ?123
-        tap(0.65f, 2); // !
+        tap(0.7f, 2); // !
         tap(0.5f, 3); // space, back to letters
         expect("Hi! ");
         tap(0.85f, 0); // O

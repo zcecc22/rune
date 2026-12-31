@@ -82,4 +82,4 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 - KeePassDX's dropdown at a login field.
 - A terminal session in Caret, and Rune's keys lining up under its Key Row, in portrait and landscape.
 - The keyboard's ground behind the navigation bar, with gestures and with three buttons, on Android 12 to 14 and 15+.
-- CI's `device` job has never run: `DeviceTest` compiles, nothing more is known.
+- CI's `device` job types on an Android 15 emulator only: other versions and real phones are unproven.

@@ -111,15 +111,30 @@ class RuneService : InputMethodService(), KeyListener {
             state.start()
         }
         view?.run {
-            if (!restarting || aim == null) {
+            val fresh = !restarting || aim == null
+            if (fresh) {
                 landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
                 forgotten = Settings.forgotten
                 aim = if (settings[Settings.Switch.ADAPT]) settings.aim(landscape) { words } else null
             }
-            aim?.leans = !editor.field.isSecret
-            aim?.learns = !editor.field.forbidsLearning
+            aim?.run {
+                val leant = leans
+                val learnt = learns
+                leans = !editor.field.isSecret
+                learns = !editor.field.forbidsLearning
+                // What was typed as a password isn't a word once the app shows it. Otherwise some apps start the field
+                // again after each key, which changes nothing.
+                val emptied = info.getInitialTextBeforeCursor(1, 0)?.isEmpty() == true
+                if (fresh || emptied || leans != leant || learns != learnt || SystemClock.uptimeMillis() - changed > REPORTED) {
+                    if (startsWord(info)) start() else onCursorMoved()
+                }
+            }
         }
     }
+
+    /** Whether nothing or a space is before the cursor. Apps that don't say what is there may say where it is. */
+    private fun startsWord(info: EditorInfo) =
+        info.getInitialTextBeforeCursor(1, 0)?.all { it.isWhitespace() } ?: (info.initialSelEnd <= 0)
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
@@ -131,9 +146,9 @@ class RuneService : InputMethodService(), KeyListener {
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         editor.onCursorMoved()
-        // Apps report Rune's own changes too, a little later.
-        if (SystemClock.uptimeMillis() - changed > REPORTED && (newSelStart != oldSelStart || newSelEnd != oldSelEnd)) {
-            // Zero, for one, when a chat has sent the text.
+        // Apps report Rune's own changes too, a little later. Those don't go from further on to zero: a chat has sent the text.
+        val sent = newSelEnd == 0 && oldSelEnd > 1
+        if (sent || SystemClock.uptimeMillis() - changed > REPORTED && (newSelStart != oldSelStart || newSelEnd != oldSelEnd)) {
             view?.aim?.run { if (newSelEnd == 0) start() else onCursorMoved() }
         }
         // Once for a run of keys: each look at the text waits for the app.

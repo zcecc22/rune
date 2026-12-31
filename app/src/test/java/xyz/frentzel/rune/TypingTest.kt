@@ -716,4 +716,91 @@ class TypingTest {
         service.onFinishInputView(true)
         assertEquals("ls 1", learned().own.toString())
     }
+
+    /** The app starts the same field again, with [before] in it. */
+    private fun restart(type: Int, before: String, options: Int = EditorInfo.IME_ACTION_DONE) = service.onStartInputView(EditorInfo().apply {
+        inputType = type
+        imeOptions = options
+        initialSelStart = before.length
+        initialSelEnd = before.length
+        setInitialSurroundingText(before)
+    }, true)
+
+    @Test
+    fun `a field the app starts again empty starts a new word`() {
+        open()
+        tap("h", "i")
+        pass(1000)
+        restart(InputType.TYPE_CLASS_TEXT, "")
+        tap("l", "s", "space")
+        service.onFinishInputView(true)
+        assertEquals("ls 1", learned().own.toString())
+    }
+
+    @Test
+    fun `an app that starts the field again after each key doesn't end the word`() {
+        open()
+        var typed = ""
+        for (letter in "kubectl") {
+            tap(letter.toString())
+            typed += letter
+            restart(InputType.TYPE_CLASS_TEXT, typed)
+        }
+        tap("space")
+        service.onFinishInputView(true)
+        assertEquals("kubectl 1", learned().own.toString())
+    }
+
+    @Test
+    fun `a password shown halfway isn't learned`() {
+        for (wait in listOf(0L, 1000L)) for (shown in listOf(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_NORMAL)) {
+            open(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+            tap("h", "u", "n")
+            pass(wait)
+            restart(InputType.TYPE_CLASS_TEXT or shown, "hun")
+            tap("t", "e", "r", "enter")
+            service.onFinishInputView(true)
+            assertEquals("", learned().own.toString())
+        }
+    }
+
+    @Test
+    fun `what was typed where the app forbids learning isn't learned later`() {
+        open(options = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)
+        tap("h", "u", "n")
+        restart(InputType.TYPE_CLASS_TEXT, "hun")
+        tap("t", "space", "o", "k", "space")
+        service.onFinishInputView(true)
+        assertEquals("ok 1", learned().own.toString())
+    }
+
+    @Test
+    fun `opening inside a word doesn't learn the rest of it`() {
+        for ((before, expected) in listOf("kub" to "", "a " to "ectl 1")) {
+            open()
+            service.onStartInputView(EditorInfo().apply {
+                inputType = InputType.TYPE_CLASS_TEXT
+                initialSelStart = before.length
+                initialSelEnd = before.length
+                setInitialSurroundingText(before)
+            }, false)
+            tap("e", "c", "t", "l", "space")
+            service.onFinishInputView(true)
+            assertEquals(expected, learned().own.toString())
+        }
+    }
+
+    @Test
+    fun `a quick tap on Send starts a new word`() {
+        for (startsAgain in listOf(true, false)) {
+            settings[Settings.Switch.ADAPT] = false
+            settings[Settings.Switch.ADAPT] = true
+            open()
+            tap("h", "i")
+            if (startsAgain) restart(InputType.TYPE_CLASS_TEXT, "") else service.onUpdateSelection(2, 2, 0, 0, -1, -1)
+            tap("l", "s", "space")
+            service.onFinishInputView(true)
+            assertEquals("ls 1", learned().own.toString())
+        }
+    }
 }

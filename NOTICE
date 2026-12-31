@@ -15,7 +15,8 @@ screen reader support and most settings are gone. The colours are Selenized Dark
 starts with HeliBoard's and records every change.
 
 Rune is developed with the help of an AI coding assistant. The code it is ported from is the work of
-the HeliBoard, OpenBoard and AOSP contributors; Rune is not affiliated with or endorsed by any of them.
+the HeliBoard, OpenBoard and AOSP contributors; Rune is not affiliated with or endorsed by any of them, or
+by Apple.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU
 General Public License version 3, as published by the Free Software Foundation. See LICENSE for its

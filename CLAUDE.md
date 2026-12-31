@@ -64,8 +64,9 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 - Colours come from `Selenized.kt`; `res/values/colors.xml` copies what XML needs (`SelenizedTest` compares them).
 - The letter and symbol pages follow the iPhone's (the user's call and screenshots, 2026-12-31): no hints on the letters,
   no comma or period beside the space bar except in address fields. `LayoutsTest` spells the pages out, and checks that
-  every printable ASCII character can be typed (the backtick is under `'`).
-  All keys are rounded rectangles, `'` goes back to letters, and the accents are the iPhone's too.
+  every printable ASCII character can be typed (the backtick is under `'`). All keys are rounded rectangles, `'` goes
+  back to letters, and the accents are the iPhone's, the likeliest first (it opens under the finger). The README's "Typing"
+  section describes all this: keep it matching.
 - Row heights and the letters' places are frozen at HeliBoard v4.2's defaults: Caret's Key Row continues them. `LayoutsTest`
   compares them, and the number and phone pads, with `app/src/test/resources/heliboard-keys.txt`, recorded from HeliBoard's own code.
 - Less is more. Removed on purpose, don't bring back without asking (the user's calls, 2026-12-31): suggestions, predictions,
@@ -81,6 +82,8 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 - Lint runs with `warningsAsErrors` and no baseline: fix findings. Stable dependencies only.
 
 ## Open checks (need a phone)
+- The iPhone layout under real thumbs: sliding from `.?123` to a symbol, and holding letters for accents.
+- Android's back gesture starting on Shift leaves no capitals behind (only simulated in `TypingTest`).
 - No icon in the drawer; settings open from Android's keyboard list; vibration and sound.
 - Typing before the first unlock after a restart.
 - KeePassDX's dropdown at a login field.

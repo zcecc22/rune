@@ -9,6 +9,9 @@ git tag -s v0.1.0 -m "Rune 0.1.0"
 git push github v0.1.0
 ```
 
+Push `main` first and wait for CI to pass on the commit, the emulator job included: a tag can't be
+moved, and the release workflow doesn't type on an emulator.
+
 ## Before the first release
 
 1. Create the repository on GitHub and push `main`.

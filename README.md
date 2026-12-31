@@ -21,7 +21,7 @@ isn't affiliated with it ([credits](#credits)).
 ## What it does
 
 - An English (US) QWERTY keyboard with the iPhone's letter and symbol pages, and number and phone pads.
-- Hold a letter for its accents, or a symbol for others like it. Slide to another one, or off the popup to cancel.
+- Hold a letter for its accents, or a symbol for others like it ([how](#typing)).
 - Shift, caps lock (tap Shift twice, or hold it) and automatic capitals where the app asks for them.
 - Delete that takes a whole character at a time, emoji included, and repeats when held.
 - An Enter key that does what the field needs: go, search, send, next, done or a new line.
@@ -31,6 +31,16 @@ isn't affiliated with it ([credits](#credits)).
 
 It is made to go with [Caret](https://github.com/zcecc22/caret), an SSH client whose Key Row
 continues these keys in the same size and colours.
+
+## Typing
+
+- **Symbols:** `.?123` opens the numbers and punctuation, and `#+=` there the rest. A space or a new line
+  after a symbol goes back to letters, and `'` does so at once.
+- **One symbol, faster:** slide from `.?123` to the symbol and lift. You are back on letters.
+- **Accents:** hold a letter. Lift to type the first one, which opens under your finger (`e` gives `é`),
+  or slide to another. Slide off the popup to type nothing.
+- **The backtick** is under `'`, the dashes under `-`, other currencies under `$`.
+- **Email and web addresses** have `@` or `/`, and `.`, beside the space bar. Hold that `.` for `.com` and others.
 
 ## What it doesn't do
 
@@ -86,7 +96,9 @@ number and phone pads, key sizes, look and feel under the finger are the work of
 [OpenBoard](https://github.com/openboard-team/openboard) before them, and of the Android Open Source
 Project's keyboard before that. Thank you.
 
-Rune is not affiliated with or endorsed by those projects. Please report Rune's bugs
+The letter and symbol pages follow the iPhone keyboard's arrangement.
+
+Rune is not affiliated with or endorsed by those projects or Apple. Please report Rune's bugs
 [here](https://github.com/zcecc22/rune/issues), not upstream. Rune is developed with the help of an
 AI coding assistant.
 

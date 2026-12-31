@@ -27,6 +27,7 @@ class RenderTest {
         override fun onInput(code: Int, text: String?, repeat: Int) = Unit
         override fun onRelease(code: Int, sliding: Boolean) = Unit
         override fun onSlideEnd() = Unit
+        override fun onCancel() = Unit
         override fun onLongPress() = Unit
         override fun onPickKeyboard() = Unit
     }

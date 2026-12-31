@@ -121,6 +121,25 @@ class ShiftState(
         }
     }
 
+    /** Android took the touches away: go back to before Shift or the symbols key was held or slid from. */
+    fun onCancel() {
+        val turnedPage = symbolsKey != Held.NO || pageSlide || shiftKey != Held.NO && page != Page.LETTERS
+        val before = previousShift.takeIf { shiftKey != Held.NO || shiftSlide }
+        shiftKey = Held.NO
+        symbolsKey = Held.NO
+        previousShift = null
+        shiftSlide = false
+        pageSlide = false
+        shiftTappedAt = 0
+        doubleTap = false
+        if (turnedPage) return open(previousPage)
+        setShift(before ?: shift)
+        if (shift != Shift.ONCE) {
+            chosen = false
+            update()
+        }
+    }
+
     private fun pressShift() {
         shiftKey = Held.YES
         chosen = true

@@ -117,6 +117,8 @@ class RuneService : InputMethodService(), KeyListener {
 
     override fun onSlideEnd() = state.onSlideEnd()
 
+    override fun onCancel() = state.onCancel()
+
     override fun onLongPress() {
         if (vibrates) view?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }

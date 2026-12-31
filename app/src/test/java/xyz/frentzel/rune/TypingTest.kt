@@ -80,7 +80,7 @@ class TypingTest {
 
     private fun send(action: Int, pointer: Int) {
         val index = down.indexOfFirst { it.first == pointer }
-        val masked = if (down.size == 1 || action == MotionEvent.ACTION_MOVE) action
+        val masked = if (down.size == 1 || action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_CANCEL) action
         else (if (action == MotionEvent.ACTION_DOWN) MotionEvent.ACTION_POINTER_DOWN else MotionEvent.ACTION_POINTER_UP) or
             (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
         val properties = down.map { PointerProperties().apply { id = it.first } }.toTypedArray()
@@ -345,5 +345,145 @@ class TypingTest {
         lift()
         pass(1000)
         assertTrue(text.isEmpty())
+    }
+
+    /** Android takes the touch away, for its back gesture say. */
+    private fun takeAway() {
+        send(MotionEvent.ACTION_CANCEL, down.first().first)
+        down.clear()
+    }
+
+    @Test
+    fun `a touch on shift that Android takes away leaves nothing behind`() {
+        open()
+        press("shift")
+        takeAway()
+        assertEquals(Shift.OFF, shift)
+        tap("a", "b", "shift", "C", "d")
+        assertEquals("abCd", text)
+    }
+
+    @Test
+    fun `caps lock survives a touch that Android takes away`() {
+        open()
+        tap("shift", "shift")
+        press("shift")
+        takeAway()
+        assertEquals(Shift.LOCKED, shift)
+    }
+
+    @Test
+    fun `a touch on the symbols key that Android takes away goes back`() {
+        open()
+        press("?123")
+        takeAway()
+        assertEquals(Page.LETTERS, page)
+    }
+
+    @Test
+    fun `sliding from shift off the keys and lifting doesn't spoil the next slide`() {
+        open()
+        press("shift")
+        move(500f, 10f)
+        lift()
+        assertEquals(Shift.OFF, shift)
+        press("?123")
+        val at = key("@")
+        move(at.x + 10f, view.keyboardTop + at.y + 10f)
+        lift()
+        assertEquals("@", text)
+        assertEquals(Page.LETTERS, page)
+    }
+
+    @Test
+    fun `leaving the popups ends a slide from the symbols key`() {
+        open()
+        press("?123")
+        val one = key("1")
+        move(one.x + 10f, view.keyboardTop + one.y + 10f)
+        pass(1000)
+        move(1000f, 1190f)
+        lift()
+        assertEquals("", text)
+        assertEquals(Page.LETTERS, page)
+    }
+
+    @Test
+    fun `with caps lock a slide between symbols still goes back`() {
+        open()
+        tap("shift", "shift", "?123")
+        press("shift")
+        val tilde = key("~")
+        move(tilde.x + 10f, view.keyboardTop + tilde.y + 10f)
+        lift()
+        assertEquals("~", text)
+        assertEquals(Page.SYMBOLS, page)
+    }
+
+    @Test
+    fun `a finger that came down beside open popups types nothing`() {
+        open()
+        press("a", 0)
+        press("b", 1)
+        lift(1)
+        lift(0)
+        press("n", 0)
+        pass(400)
+        press("q", 1)
+        lift(0)
+        move(20f, view.keyboardTop + 40f, 1)
+        lift(1)
+        assertEquals("ab!", text)
+    }
+
+    @Test
+    fun `popups opened from the edge of a wide key wait for the finger`() {
+        RuntimeEnvironment.setQualifiers("en-rUS-w914dp-h411dp-land-420dpi")
+        val wide = Robolectric.setupService(RuneService::class.java)
+        val field = Field(EditorInfo().apply { inputType = InputType.TYPE_CLASS_PHONE })
+        val keyboard = Keyboard(Metrics(wide.resources, 2400), field, Page.LETTERS, Shift.OFF)
+        val two = keyboard.keys.first { it.spec.label == "2" }
+        val typed = mutableListOf<String?>()
+        val listener = object : KeyListener {
+            override fun onPress(code: Int, repeat: Int, fingers: Int) = Unit
+            override fun onInput(code: Int, text: String?, repeat: Int) { typed += text }
+            override fun onRelease(code: Int, sliding: Boolean) = Unit
+            override fun onSlideEnd() = Unit
+            override fun onCancel() = Unit
+            override fun onLongPress() = Unit
+            override fun onPickKeyboard() = Unit
+        }
+        val sizes = PopupPanel.Sizes(wide.resources.getDimension(R.dimen.popup_slide), wide.resources.getDimension(R.dimen.popup_lift), wide.resources.getDimension(R.dimen.popup_padding))
+        val target = object : TouchTarget {
+            override val keyboard = keyboard
+            override fun showPressed(key: Key) = Unit
+            override fun showReleased(key: Key) = Unit
+            override fun openPopups(key: Key) = PopupPanel(key, keyboard, sizes, key.y - keyboard.metrics.gap) { 60f }
+            override fun popupsChanged() = Unit
+            override fun closePopups() = Unit
+        }
+        val touches = Touches(target, listener, 21f)
+        fun touch(action: Int, x: Int, y: Int) = touches.onTouch(MotionEvent.obtain(0, 0, action, x.toFloat(), y.toFloat(), 0), 0, 0)
+        val y = two.y + two.height - 1
+        touch(MotionEvent.ACTION_DOWN, two.x + 1, y)
+        pass(400)
+        touch(MotionEvent.ACTION_MOVE, two.x + 3, y)
+        touch(MotionEvent.ACTION_MOVE, two.x + two.width / 2, two.y)
+        touch(MotionEvent.ACTION_UP, two.x + two.width / 2, two.y)
+        assertEquals(listOf<String?>("ABC"), typed)
+    }
+
+    @Test
+    fun `a palm that Android rejects types nothing`() {
+        open()
+        press("a", 0)
+        press("b", 1)
+        val properties = down.map { PointerProperties().apply { id = it.first } }.toTypedArray()
+        val places = down.map { PointerCoords().apply { x = it.second; y = it.third } }.toTypedArray()
+        val up = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        view.dispatchTouchEvent(MotionEvent.obtain(0, 0, up, 2, properties, places, 0, 0, 1f, 1f, 0, 0, 0, MotionEvent.FLAG_CANCELED))
+        down.removeAll { it.first == 1 }
+        lift(0)
+        assertEquals("a", text)
     }
 }

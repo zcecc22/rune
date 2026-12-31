@@ -79,6 +79,9 @@ class Metrics(res: Resources, val width: Int) {
 class Keyboard(val metrics: Metrics, field: Field, val page: Page, val shift: Shift) {
     val keys = metrics.place(Layouts.rows(field, page, shift), field.isPad)
 
+    /** Shift, as shown here, holds capitals: on the symbol pages its key does something else. */
+    val locksCapitals get() = page == Page.LETTERS && shift == Shift.LOCKED
+
     /** What text sizes are a fraction of. */
     val textUnit = keys.first().let { minOf(2 * it.spec.width * metrics.width, it.height.toFloat()) }.toInt()
 

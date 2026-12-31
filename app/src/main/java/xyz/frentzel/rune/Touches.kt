@@ -6,6 +6,7 @@
  */
 package xyz.frentzel.rune
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.MotionEvent
@@ -19,6 +20,9 @@ interface KeyListener {
 
     /** The finger that slid from Shift or the symbols key onto another key was lifted. */
     fun onSlideEnd()
+
+    /** Android took the touches away: whatever was held is no longer. */
+    fun onCancel()
     fun onLongPress()
 
     /** Shows Android's keyboard picker. */
@@ -70,7 +74,11 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
         val panelOwner = down.singleOrNull()?.takeIf { it.panel != null }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> if (panelOwner == null) pointer.onDown(x, y)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (panelOwner == null || panelOwner === pointer) pointer.onUp(x, y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> when {
+                // Android took it for a palm.
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.flags and MotionEvent.FLAG_CANCELED != 0 -> pointer.reject()
+                panelOwner == null || panelOwner === pointer -> pointer.onUp(x, y)
+            }
             MotionEvent.ACTION_CANCEL -> cancel()
             MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
                 val moved = pointers[event.getPointerId(i)] ?: continue
@@ -83,9 +91,11 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
 
     /** Forgets every touch without typing anything. */
     fun cancel() {
+        val held = down.isNotEmpty()
         down.clear()
         pointers.values.forEach { it.onCancel() }
         pointers.clear()
+        if (held) listener.onCancel()
     }
 
     private inner class Pointer {
@@ -130,9 +140,10 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             y = py
             if (spent) return
             panel?.let {
+                val entered = it.selected != null
                 if (it.select(px, py)) {
                     target.popupsChanged()
-                } else {
+                } else if (entered) {
                     // The way to change your mind: nothing is typed.
                     closePanel()
                     spent = true
@@ -145,7 +156,7 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
                 if (new === old || old.squaredDistanceTo(px, py) < slop * slop) return
                 target.showReleased(old)
                 release(old, sliding = true)
-                if (!dragging) sliding = old.spec.isModifier && !(old.code == Code.SHIFT && target.keyboard.shift == Shift.LOCKED)
+                if (!dragging) sliding = old.spec.isModifier && !(old.code == Code.SHIFT && target.keyboard.locksCapitals)
                 dragging = true
                 stopTimers()
                 key = null
@@ -171,7 +182,6 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
         private fun letGo(others: List<Pointer>) = others.forEach {
             down -= it
             it.finish(it.x, it.y)
-            it.spent = true
         }
 
         private fun finish(px: Int, py: Int) {
@@ -179,7 +189,10 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             val wasDragging = dragging
             val wasSliding = sliding
             val wasRepeating = repeating
+            val wasSpent = spent
             val last = key
+            // A finger that comes down beside open popups is ignored, and must not go on from here.
+            spent = true
             dragging = false
             sliding = false
             repeating = false
@@ -189,19 +202,26 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             if (open != null) {
                 open.select(px, py)
                 closePanel()
-                if (!spent) open.selected?.let { listener.onInput(it.key.code, it.key.text, 0) }
-            } else {
-                if (spent || last == null) return
-                // It typed while it was held.
-                if (last.spec.repeats && wasRepeating && !wasDragging) return
+                if (!wasSpent) open.selected?.let { listener.onInput(it.key.code, it.key.text, 0) }
+            } else if (!wasSpent && last != null && !(last.spec.repeats && wasRepeating && !wasDragging)) {
+                // Unless it typed while it was held.
                 listener.onInput(last.code, last.spec.text, 0)
                 release(last, sliding = false)
             }
+            // Wherever the finger ended up, or the page or Shift it slid from would stay.
             if (wasSliding) listener.onSlideEnd()
+        }
+
+        fun reject() {
+            val held = this in down && (sliding || key?.spec?.isModifier == true)
+            onCancel()
+            down -= this
+            if (held) listener.onCancel()
         }
 
         fun onCancel() {
             spent = true
+            sliding = false
             stopTimers()
             repeating = false
             key?.let(target::showReleased)
@@ -255,8 +275,9 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
         private fun onLongPress() {
             val held = key ?: return
             if (panel != null || spent) return
-            listener.onLongPress()
             val popups = held.spec.popups
+            // An instant popup is felt as the key press it is.
+            if (popups?.instant != true) listener.onLongPress()
             when {
                 popups == null -> {
                     stop(held)
@@ -281,7 +302,6 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
         private fun stop(held: Key) {
             stopTimers()
             dragging = false
-            sliding = false
             spent = true
             target.showReleased(held)
             down -= this

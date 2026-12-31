@@ -518,15 +518,19 @@ class TypingTest {
     }
 
     @Test
-    fun `the keys stay clear of the gesture handle without Android's buttons`() {
+    fun `only the gesture handle has room under the keys`() {
         open()
         val buttons = WindowInsets.Type.captionBar()
+        val handle = WindowInsets.Type.navigationBars()
         val insets = WindowInsets.Builder()
+            .setInsetsIgnoringVisibility(handle, Insets.of(0, 0, 0, 63))
+            .setInsets(handle, Insets.NONE)
+            .setVisible(handle, false)
             .setInsetsIgnoringVisibility(buttons, Insets.of(0, 0, 0, 126))
             .setInsets(buttons, Insets.NONE)
             .setVisible(buttons, false)
             .build()
         view.onApplyWindowInsets(insets)
-        assertEquals(126, view.paddingBottom)
+        assertEquals(63, view.paddingBottom)
     }
 }

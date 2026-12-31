@@ -34,6 +34,18 @@
             style="@style/Row"
             android:text="@string/key_popup" />
 
+        <Switch
+            android:id="@+id/adapt"
+            style="@style/Row"
+            android:text="@string/adapt" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/adapt_about"
+            android:textColor="@color/fg_0"
+            android:textSize="14sp" />
+
         <TextView
             style="@style/Row"
             android:layout_marginTop="16dp"

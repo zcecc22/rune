@@ -2,6 +2,7 @@
 package xyz.frentzel.rune
 
 import android.graphics.Insets
+import android.os.UserManager
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -22,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 
@@ -462,6 +464,7 @@ class TypingTest {
         val sizes = PopupPanel.Sizes(wide.resources.getDimension(R.dimen.popup_slide), wide.resources.getDimension(R.dimen.popup_lift), wide.resources.getDimension(R.dimen.popup_padding))
         val target = object : TouchTarget {
             override val keyboard = keyboard
+            override val aim = null
             override fun showPressed(key: Key) = Unit
             override fun showReleased(key: Key) = Unit
             override fun openPopups(key: Key) = PopupPanel(key, keyboard, sizes, key.y - keyboard.metrics.gap) { 60f }
@@ -552,5 +555,165 @@ class TypingTest {
         assertEquals(view.height - 150, lowest(150))
         tap("g")
         assertEquals("g", text)
+    }
+
+    private val settings = Settings(RuntimeEnvironment.getApplication())
+    private fun learned() = settings.aim(false) { null }
+
+    /** Types [word] and a space three times, a little right of each letter, and closes the keyboard. */
+    private fun typeThrice(word: String, type: Int, options: Int = EditorInfo.IME_ACTION_DONE): Aim {
+        open(type, options)
+        repeat(3) {
+            for (letter in word) {
+                val key = view.keyboard.keys.first { it.letter == letter }
+                down += Triple(0, key.centre + key.width * 0.2f, view.keyboardTop + key.y + key.height / 2f)
+                send(MotionEvent.ACTION_DOWN, 0)
+                lift()
+            }
+            tap("space")
+        }
+        service.onFinishInputView(true)
+        return learned()
+    }
+
+    @Test
+    fun `learns in a terminal like Caret's`() {
+        // Compose's KeyboardType.PasswordVisible.
+        val aim = typeThrice("kubectl", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+        assertEquals("kubectl 3", aim.own.toString())
+        assertTrue(aim.middle > 0.02f)
+    }
+
+    @Test
+    fun `learns nothing in passwords or where the app forbids it`() {
+        val hidden = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val web = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        for (aim in listOf(
+            typeThrice("kubectl", hidden),
+            typeThrice("kubectl", web),
+            typeThrice("kubectl", InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING),
+        )) {
+            assertEquals("", aim.own.toString())
+            assertEquals(0f, aim.middle)
+            assertEquals(Aim.START, aim.edges)
+        }
+    }
+
+    @Test
+    fun `turning it off forgets everything, also what the open keyboard knows`() {
+        typeThrice("kubectl", InputType.TYPE_CLASS_TEXT)
+        open()
+        tap("o", "k", "space")
+        settings[Settings.Switch.ADAPT] = false
+        settings[Settings.Switch.ADAPT] = true
+        service.onFinishInputView(true)
+        assertEquals("", learned().own.toString())
+        assertEquals(0f, learned().middle)
+        settings[Settings.Switch.ADAPT] = false
+        open()
+        assertEquals(null, view.aim)
+        tap("o", "k")
+        assertEquals("ok", text)
+    }
+
+    @Test
+    fun `a new view keeps what was learned`() {
+        open()
+        repeat(3) { tap("l", "s", "space") }
+        service.onCreateInputView()
+        assertEquals("ls 3", learned().own.toString())
+    }
+
+    @Test
+    fun `a jump of the cursor ends the word`() {
+        open()
+        tap("k", "u", "b")
+        pass(1000)
+        service.onUpdateSelection(3, 3, 1, 1, -1, -1)
+        tap("e", "space", "l", "s", "space")
+        service.onUpdateSelection(1, 1, 5, 5, -1, -1)
+        tap("o", "k", "space")
+        service.onFinishInputView(true)
+        assertEquals("ls 1\nok 1", learned().own.toString())
+    }
+
+    @Test
+    fun `a thumb may roll on a letter but slides from the symbols key are exact`() {
+        open()
+        press("g")
+        val g = key("g")
+        val h = key("h")
+        move(g.x + g.width * 1.35f, view.keyboardTop + g.y + 40f)
+        lift()
+        assertEquals("g", text)
+        press("g")
+        move(h.x + h.width / 2f, view.keyboardTop + h.y + 40f)
+        lift()
+        assertEquals("gh", text)
+        press(".?123")
+        val one = key("1")
+        val two = key("2")
+        move(one.x + one.width / 2f, view.keyboardTop + one.y + 40f)
+        move(two.x + two.width * 0.3f, view.keyboardTop + two.y + 40f)
+        lift()
+        assertEquals("gh2", text)
+    }
+
+    @Test
+    fun `random touches and aims leave nothing held`() {
+        val random = java.util.Random(5)
+        val words = Words.load(RuntimeEnvironment.getApplication().assets)
+        repeat(300) { round ->
+            open(if (round % 3 == 0) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD else InputType.TYPE_CLASS_TEXT)
+            view.aim = Aim(random.nextFloat() - 0.5f, random.nextFloat() - 0.5f, OwnWords("kubectl 9\nls 40")) { words }
+            repeat(40) {
+                val pointer = random.nextInt(3)
+                val x = random.nextInt(1078).toFloat()
+                val y = view.keyboardTop + random.nextInt(view.height - view.keyboardTop).toFloat()
+                when {
+                    down.none { it.first == pointer } -> {
+                        down += Triple(pointer, x, y)
+                        send(MotionEvent.ACTION_DOWN, pointer)
+                    }
+                    random.nextInt(3) == 0 -> move(x, y, pointer)
+                    random.nextInt(30) == 0 -> {
+                        send(MotionEvent.ACTION_CANCEL, pointer)
+                        down.clear()
+                    }
+                    else -> lift(pointer)
+                }
+                if (random.nextInt(6) == 0) pass(350)
+                if (random.nextInt(20) == 0) service.onUpdateSelection(5, 5, random.nextInt(9), 9, -1, -1)
+            }
+            while (down.isNotEmpty()) lift(down.first().first)
+            pass(500)
+            open()
+            tap("o", "k")
+            assertEquals("round $round", "ok", text)
+            assertEquals(Shift.OFF, shift)
+        }
+    }
+
+    @Test
+    fun `opening before the first unlock doesn't lose the words`() {
+        typeThrice("kubectl", InputType.TYPE_CLASS_TEXT)
+        val users = shadowOf(RuntimeEnvironment.getApplication().getSystemService(UserManager::class.java))
+        users.setUserUnlocked(false)
+        open()
+        tap("o", "k", "space")
+        users.setUserUnlocked(true)
+        service.onFinishInputView(true)
+        assertEquals("kubectl 3", learned().own.toString())
+    }
+
+    @Test
+    fun `a field the app empties starts a new word`() {
+        open()
+        tap("h", "i")
+        pass(1000)
+        service.onUpdateSelection(2, 2, 0, 0, -1, -1)
+        tap("l", "s", "space")
+        service.onFinishInputView(true)
+        assertEquals("ls 1", learned().own.toString())
     }
 }

@@ -40,6 +40,9 @@ class AppTest {
         page.findViewById<Switch>(R.id.sound).performClick()
         assertTrue(Settings(app)[Settings.Switch.SOUND])
         assertFalse(Settings(app)[Settings.Switch.VIBRATION])
+        assertTrue(Settings(app)[Settings.Switch.ADAPT])
+        page.findViewById<Switch>(R.id.adapt).performClick()
+        assertFalse(Settings(app)[Settings.Switch.ADAPT])
         assertTrue(Robolectric.buildActivity(SettingsActivity::class.java).setup().get().findViewById<Switch>(R.id.sound).isChecked)
     }
 

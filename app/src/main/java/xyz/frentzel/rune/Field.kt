@@ -15,6 +15,17 @@ class Field(info: EditorInfo) {
 
     val inputType = info.inputType
 
+    /** A password, hidden as it is typed. */
+    val isSecret = when (inputType and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_TEXT -> inputType and InputType.TYPE_MASK_VARIATION in
+            listOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
+        InputType.TYPE_CLASS_NUMBER -> inputType and InputType.TYPE_MASK_VARIATION == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        else -> false
+    }
+
+    /** Private browsing, say. */
+    val forbidsLearning = info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+
     /** The app wants key presses, not text: a terminal, or no text field at all. */
     val wantsKeyEvents = inputType == InputType.TYPE_NULL
 

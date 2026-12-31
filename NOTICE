@@ -9,8 +9,8 @@ released under the Apache License, Version 2.0.
 
 Changes: forked and renamed in 2026, and reduced to a keyboard that types what is pressed. Its letter and
 symbol pages follow the iPhone's arrangement. The number and phone pads, key sizes, touch handling, shift
-behaviour, popups and drawing are ported from HeliBoard's code to a small Kotlin app. Dictionaries,
-suggestions, correction, gesture typing, the toolbar, the clipboard, emoji, themes, other languages,
+behaviour, popups and drawing are ported from HeliBoard's code to a small Kotlin app. Suggestions,
+correction, most dictionaries, gesture typing, the toolbar, the clipboard, emoji, themes, other languages,
 screen reader support and most settings are gone. The colours are Selenized Dark's. The git history
 starts with HeliBoard's and records every change.
 
@@ -24,6 +24,10 @@ text, and LICENSE-Apache-2.0 for the parts that come from AOSP.
 
 Third-party notices
 ===================
+
+  English word list, by the Android Open Source Project: assets/words, shortened and with shell commands added
+    https://android.googlesource.com/platform/packages/inputmethods/LatinIME (dictionaries/en_US_wordlist.combined.gz)
+    Licence: Apache License, Version 2.0
 
   Material Symbols (Rounded), by Google: the key icons, res/drawable/key_*.xml, taken from HeliBoard
     https://github.com/google/material-design-icons

@@ -29,6 +29,9 @@ import kotlin.math.min
 class KeyboardView(context: Context, private val listener: KeyListener) : View(context), TouchTarget {
     private val density = resources.displayMetrics.density
     private val touches = Touches(this, listener, resources.getDimension(R.dimen.key_slop))
+
+    /** How the user aims, in this orientation. Null when Rune shouldn't adapt. */
+    override var aim: Aim? = null
     private val panelSizes = PopupPanel.Sizes(
         resources.getDimension(R.dimen.popup_slide),
         resources.getDimension(R.dimen.popup_lift),

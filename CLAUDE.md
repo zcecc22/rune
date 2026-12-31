@@ -1,8 +1,8 @@
 # CLAUDE.md
 
 ## What this is
-**Rune Board** (`xyz.frentzel.rune`): a minimal, Selenized Dark Android keyboard that types exactly what is
-pressed, forked from [HeliBoard](https://github.com/HeliBorg/HeliBoard) `v4.2`. GPLv3. The companion of
+**Rune Board** (`xyz.frentzel.rune`): a minimal, Selenized Dark Android keyboard without suggestions or
+correction, forked from [HeliBoard](https://github.com/HeliBorg/HeliBoard) `v4.2`. GPLv3. The companion of
 Caret (`../caret`): same palette, build, CI and release rules. The branch is `main`. Remotes: `github`
 (`git@github.com:zcecc22/rune.git`, runs CI and releases) and `origin` (the user's own git server).
 **Never push to upstream HeliBoard.**
@@ -43,7 +43,9 @@ one line that it is developed with the help of an AI coding assistant. Keep `NOT
 - `KeyboardView` draws everything in one view that fills the window; `RuneService.onComputeInsets` gives
   the part above the keys back to the app. `PopupPanel` is the long-press panel.
 - `Touches` turns fingers into key presses, `ShiftState` decides the page and capitals, `Editor` writes to the app.
-- `RuneService` joins them. `Settings` and `SettingsActivity` are the three switches.
+- `Aim` decides which of two letters a tap near their border means, from the user's aim, `Words` (the English list, made by
+  `tools/words.py`) and `OwnWords`. `Touches` asks it when a finger comes down.
+- `RuneService` joins them. `Settings` and `SettingsActivity` are the four switches, and `Settings` saves what `Aim` learned.
 
 HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.2, in this history) has the original. Files derived from it carry AOSP's and HeliBoard's copyright: keep those headers.
 
@@ -59,7 +61,11 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 ## Invariants
 `tools/check-invariants.sh` enforces most of these.
 - No permissions, and no launcher activity (Android would add a drawer icon).
-- Nothing typed is stored or logged. `Settings.kt` alone saves anything: three switches.
+- Nothing typed is logged. `Settings.kt` alone saves anything: four switches, the user's aim and their own words (the user's
+  call, 2026-12-31). Never learn in password fields or where the app forbids it. Keep `PRIVACY.md` true.
+- `Aim` acts only as a letter is tapped: nothing typed is ever changed or suggested. The middle half of a letter always types it,
+  and only letters in a row share a border. It must work in Caret, whose terminal is a visible password field. `AimTest`
+  simulates thumbs: any change to its numbers must keep making fewer mistakes there, in English and in shell commands.
 - No dependencies in the app but Kotlin's standard library. Ask the user before adding one.
 - Colours come from `Selenized.kt`; `res/values/colors.xml` copies what XML needs (`SelenizedTest` compares them).
 - The letter and symbol pages follow the iPhone's (the user's call and screenshots, 2026-12-31): no hints on the letters,
@@ -70,7 +76,7 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 - Row heights and the letters' places are frozen at HeliBoard v4.2's defaults: Caret's Key Row continues them. `LayoutsTest`
   compares them, and the number and phone pads, with `app/src/test/resources/heliboard-keys.txt`, recorded from HeliBoard's own code.
 - Less is more. Removed on purpose, don't bring back without asking (the user's calls, 2026-12-31): suggestions, predictions,
-  auto-correction, spell checker, learned words, personal dictionary, double space for a period, emoji, the strip and
+  auto-correction, spell checker, personal dictionary, double space for a period, emoji, the strip and
   toolbar, clipboard history, gesture typing, swipes on space and delete, one-handed, floating and split modes, number row,
   resizing, themes, light mode, other languages, TalkBack support, inline autofill, sliders for volume, vibration or delay.
 - Dependency verification is on (`gradle/verification-metadata.xml`, SHA-256). Any change to build tools or test libraries
@@ -91,4 +97,5 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 - The keyboard's ground behind the navigation bar, with gestures and with three buttons, on Android 12 to 14 and 15+.
 - No chevron or switch button under the keys with gestures on Android 13+, and the keys clear of the handle
   and of the screen's rounded corners, in portrait and landscape.
+- Whether "Adapt to my typing" really makes fewer typos over some days, in Caret too: simulated thumbs only so far.
 - CI's `device` job types on an Android 15 emulator only: other versions and real phones are unproven.

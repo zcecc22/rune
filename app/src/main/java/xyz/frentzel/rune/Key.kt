@@ -80,6 +80,10 @@ class KeySpec(
 /** A key on the keyboard: where it is drawn, and [touch], which reaches the keys around it. */
 class Key(val spec: KeySpec, val x: Int, val y: Int, val width: Int, val height: Int, val touch: Rect) {
     val code get() = spec.code
+    val centre get() = x + width / 2f
+
+    /** From a to z, or null for any other key. */
+    val letter = code.takeIf { it in 'A'.code..'Z'.code || it in 'a'.code..'z'.code }?.toChar()?.lowercaseChar()
 
     fun squaredDistanceTo(px: Int, py: Int): Int {
         val dx = px - px.coerceIn(x, x + width)

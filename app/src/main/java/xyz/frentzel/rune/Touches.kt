@@ -32,6 +32,7 @@ interface KeyListener {
 /** What the fingers are touching. */
 interface TouchTarget {
     val keyboard: Keyboard
+    val aim: Aim?
     fun showPressed(key: Key)
     fun showReleased(key: Key)
     fun openPopups(key: Key): PopupPanel?
@@ -104,6 +105,9 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
         private var x = 0
         private var y = 0
 
+        /** Where the finger came down. */
+        private var downX = 0
+
         /** The finger has left the key it came down on. */
         private var dragging = false
 
@@ -118,16 +122,19 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
 
         fun onDown(px: Int, py: Int) {
             if (target.keyboard.keyAt(px, py)?.spec?.isModifier == true) letGo(down.toList())
+            // Typed only when that finger lifts, yet the letter before this one.
+            val held = down.lastOrNull { it.key?.letter != null }?.key
             down += this
             x = px
             y = py
+            downX = px
             spent = false
             dragging = false
             sliding = false
-            key = target.keyboard.keyAt(px, py)
+            key = keyAt(px, py, held)
             var pressed = key ?: return
             if (press(pressed, 0)) {
-                pressed = target.keyboard.keyAt(px, py) ?: return
+                pressed = keyAt(px, py, held) ?: return
                 key = pressed
             }
             if (pressed.spec.repeats) startRepeat(1, REPEAT_START)
@@ -153,7 +160,9 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             val old = key
             val new = target.keyboard.keyAt(px, py)
             if (old != null) {
-                if (new === old || old.squaredDistanceTo(px, py) < slop * slop) return
+                // A thumb rolls a little on a letter. Slides from Shift and the symbols key are meant.
+                val roll = if (target.aim != null && old.letter != null && !sliding) maxOf(slop, ROLL * old.width) else slop
+                if (new === old || old.squaredDistanceTo(px, py) < roll * roll) return
                 target.showReleased(old)
                 release(old, sliding = true)
                 if (!dragging) sliding = old.spec.isModifier && !(old.code == Code.SHIFT && target.keyboard.locksCapitals)
@@ -202,9 +211,14 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             if (open != null) {
                 open.select(px, py)
                 closePanel()
-                if (!wasSpent) open.selected?.let { listener.onInput(it.key.code, it.key.text, 0) }
+                if (!wasSpent) open.selected?.let {
+                    typed(it.key.code, it.key.text) { text -> onPopup(text) }
+                    listener.onInput(it.key.code, it.key.text, 0)
+                }
             } else if (!wasSpent && last != null && !(last.spec.repeats && wasRepeating && !wasDragging)) {
                 // Unless it typed while it was held.
+                if (last.code == Code.DELETE) target.aim?.onDeleted()
+                else typed(last.code, last.spec.text) { text -> onTyped(last, text, downX.takeIf { !wasDragging }, target.keyboard.metrics.width) }
                 listener.onInput(last.code, last.spec.text, 0)
                 release(last, sliding = false)
             }
@@ -229,6 +243,14 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             closePanel()
         }
 
+        private fun keyAt(px: Int, py: Int, held: Key?) =
+            target.aim.let { if (it == null) target.keyboard.keyAt(px, py) else it.keyAt(target.keyboard, px, py, held) }
+
+        private fun typed(code: Int, text: String?, tell: Aim.(String) -> Unit) {
+            val typed = text ?: if (code > 0) String(Character.toChars(code)) else return
+            target.aim?.tell(typed)
+        }
+
         /** Whether the press changed the keyboard, so that another key may be under the finger. */
         private fun press(pressed: Key, count: Int): Boolean {
             if (dragging && pressed.spec.isModifier) return false
@@ -246,6 +268,7 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
             val next = Runnable {
                 val held = key?.takeIf { it.spec.repeats } ?: return@Runnable
                 repeating = true
+                target.aim?.onDeleted()
                 startRepeat(count + 1, REPEAT_EVERY)
                 press(held, count)
                 listener.onInput(held.code, held.spec.text, count)
@@ -287,6 +310,7 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
                 popups.instant -> {
                     stop(held)
                     val popup = popups.keys.first()
+                    typed(popup.code, popup.text) { text -> onPopup(text) }
                     listener.onPress(popup.code, 0, 1)
                     listener.onInput(popup.code, popup.text, 0)
                     listener.onRelease(popup.code, sliding = false)
@@ -321,6 +345,8 @@ class Touches(private val target: TouchTarget, private val listener: KeyListener
     }
 
     private companion object {
+        /** How far past a letter's edge a finger can roll, in its widths. More than [Aim] moves a border. */
+        const val ROLL = 0.4f
         const val LONG_PRESS = 300L
         const val REPEAT_START = 400L
         const val REPEAT_EVERY = 50L

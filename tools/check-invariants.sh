@@ -22,7 +22,7 @@ banned "a launcher activity would put an icon in the app drawer" 'category\.(LAU
 banned "a keyboard has no business on a network" \
     '\b(java|javax|android)\.net\b|HttpURLConnection|\bWebView\b|\bSocket\(|DownloadManager' app/src/main
 banned "nothing typed may be logged" '\bLog\.[a-z]+\(|\bprintln\(|printStackTrace' app/src/main
-banned "nothing typed may be stored: Settings.kt keeps three switches, and that is all" \
+banned "only Settings.kt saves anything: the switches, the user's aim and their own words" \
     'openFileOutput|FileOutputStream|FileWriter|writeText|writeBytes|outputStream\(|SQLite|DataStore|getExternal|ClipboardManager' app/src/main
 if grep -rln 'SharedPreferences' app/src/main | grep -v '/Settings\.kt$'; then
     echo "above: only Settings.kt may save anything" >&2

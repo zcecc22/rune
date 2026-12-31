@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.frentzel.rune
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Region
 import android.inputmethodservice.InputMethodService
@@ -16,6 +17,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import kotlin.concurrent.thread
 
 /** The input method: joins the keys, the shift state and the text field. */
 class RuneService : InputMethodService(), KeyListener {
@@ -33,11 +35,19 @@ class RuneService : InputMethodService(), KeyListener {
     private var view: KeyboardView? = null
     private var vibrates = false
     private var sounds = false
+    private var landscape = false
+    private var forgotten = 0
+
+    @Volatile private var words: Words? = null
+
+    /** When Rune last changed the text itself. */
+    private var changed = 0L
 
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
         audio = getSystemService(AudioManager::class.java)
+        thread(name = "words") { words = Words.load(assets) }
         window.window?.run {
             // The keyboard's ground runs on under the navigation bar.
             @Suppress("DEPRECATION") // Android 15 always does this; 12 to 14 have to be asked.
@@ -48,7 +58,15 @@ class RuneService : InputMethodService(), KeyListener {
         }
     }
 
-    override fun onCreateInputView(): View = KeyboardView(this, this).also { view = it }
+    override fun onCreateInputView(): View {
+        // Turning the phone comes here with the old view still in use.
+        saveAim()
+        return KeyboardView(this, this).also { view = it }
+    }
+
+    private fun saveAim() {
+        view?.aim?.let { if (forgotten == Settings.forgotten) settings.save(it, landscape) }
+    }
 
     /** The whole window, so that popups have room above the keys. [onComputeInsets] gives the rest back to the app. */
     override fun onConfigureWindow(win: Window, isFullscreen: Boolean, isCandidatesOnly: Boolean) =
@@ -92,17 +110,32 @@ class RuneService : InputMethodService(), KeyListener {
             view?.cancelTouches()
             state.start()
         }
+        view?.run {
+            if (!restarting || aim == null) {
+                landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                forgotten = Settings.forgotten
+                aim = if (settings[Settings.Switch.ADAPT]) settings.aim(landscape) { words } else null
+            }
+            aim?.leans = !editor.field.isSecret
+            aim?.learns = !editor.field.forbidsLearning
+        }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         handler.removeCallbacks(cursorMoved)
         view?.cancelTouches()
+        saveAim()
     }
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         editor.onCursorMoved()
+        // Apps report Rune's own changes too, a little later.
+        if (SystemClock.uptimeMillis() - changed > REPORTED && (newSelStart != oldSelStart || newSelEnd != oldSelEnd)) {
+            // Zero, for one, when a chat has sent the text.
+            view?.aim?.run { if (newSelEnd == 0) start() else onCursorMoved() }
+        }
         // Once for a run of keys: each look at the text waits for the app.
         handler.removeCallbacks(cursorMoved)
         handler.postDelayed(cursorMoved, SETTLES)
@@ -115,6 +148,7 @@ class RuneService : InputMethodService(), KeyListener {
 
     override fun onInput(code: Int, text: String?, repeat: Int) {
         if (code == Code.SHIFT || code == Code.CAPS_LOCK) return
+        changed = SystemClock.uptimeMillis()
         editor.input(code, text)
         state.onInput(code)
     }
@@ -147,5 +181,8 @@ class RuneService : InputMethodService(), KeyListener {
 
     private companion object {
         const val SETTLES = 100L
+
+        /** How long apps may take to report a change Rune made. */
+        const val REPORTED = 500L
     }
 }

@@ -26,6 +26,7 @@ class SettingsActivity : Activity() {
             R.id.vibration to Settings.Switch.VIBRATION,
             R.id.sound to Settings.Switch.SOUND,
             R.id.key_popup to Settings.Switch.KEY_POPUP,
+            R.id.adapt to Settings.Switch.ADAPT,
         ).forEach { (id, switch) ->
             findViewById<Switch>(id).run {
                 isChecked = settings[switch]

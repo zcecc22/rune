@@ -12,6 +12,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.Window
+import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -73,8 +74,13 @@ class RuneService : InputMethodService(), KeyListener {
         vibrates = settings[Settings.Switch.VIBRATION]
         sounds = settings[Settings.Switch.SOUND]
         view?.showsPreview = settings[Settings.Switch.KEY_POPUP]
-        // Light buttons on the dark ground, whatever the app's own bar looks like.
-        window.window?.insetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        window.window?.insetsController?.run {
+            // Light buttons on the dark ground, whatever the app's own bar looks like.
+            setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+            // With gestures, Android 13+ draws its own buttons under the keys: a chevron to hide the keyboard and one to
+            // switch it. They can't be coloured. The back gesture and holding the space bar do the same.
+            hide(WindowInsets.Type.captionBar())
+        }
 
         val before = editor.field
         editor.start(Field(info))

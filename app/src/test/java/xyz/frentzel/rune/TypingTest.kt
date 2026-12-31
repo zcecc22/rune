@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package xyz.frentzel.rune
 
+import android.graphics.Insets
 import android.text.InputType
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.MotionEvent.PointerCoords
 import android.view.MotionEvent.PointerProperties
 import android.view.View.MeasureSpec
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
@@ -513,5 +515,18 @@ class TypingTest {
         lift()
         assertEquals("`", text)
         assertEquals(Page.SYMBOLS, page)
+    }
+
+    @Test
+    fun `the keys stay clear of the gesture handle without Android's buttons`() {
+        open()
+        val buttons = WindowInsets.Type.captionBar()
+        val insets = WindowInsets.Builder()
+            .setInsetsIgnoringVisibility(buttons, Insets.of(0, 0, 0, 126))
+            .setInsets(buttons, Insets.NONE)
+            .setVisible(buttons, false)
+            .build()
+        view.onApplyWindowInsets(insets)
+        assertEquals(126, view.paddingBottom)
     }
 }

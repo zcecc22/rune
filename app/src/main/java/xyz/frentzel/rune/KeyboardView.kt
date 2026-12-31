@@ -91,7 +91,9 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-        setPadding(bars.left, 0, bars.right, bars.bottom)
+        // The service hides Android's buttons under the keys; their room stays, clear of the gesture handle.
+        val buttons = insets.getInsetsIgnoringVisibility(WindowInsets.Type.captionBar())
+        setPadding(bars.left, 0, bars.right, maxOf(bars.bottom, buttons.bottom))
         remeasure()
         return insets
     }

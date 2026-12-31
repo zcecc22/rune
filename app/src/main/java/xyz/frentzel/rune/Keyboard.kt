@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 /**
  * The keyboard's sizes in pixels, from HeliBoard v4.2's rounded theme at its default settings. They
  * are frozen: Caret's Key Row draws its keys to continue these rows (`LayoutsTest` compares
- * them with a recording of HeliBoard). Fractions round where HeliBoard rounds.
+ * the letters with a recording of HeliBoard). Fractions round where HeliBoard rounds.
  */
 class Metrics(res: Resources, val width: Int) {
     val height: Int
@@ -63,7 +63,8 @@ class Metrics(res: Resources, val width: Int) {
                     if (i == 0) left else x.roundToInt(), y.roundToInt(),
                     if (i == row.lastIndex) left + width else (x + space).roundToInt() + 1, (y + rowHeight).roundToInt(),
                 )
-                add(Key(spec, (x + horizontalGap / 2).roundToInt(), y.roundToInt(), (space - horizontalGap).roundToInt(), (rowHeight - gap).toInt(), touch))
+                val drawn = space - (spec.blankBefore + spec.blankAfter) * width - horizontalGap
+                add(Key(spec, (x + spec.blankBefore * width + horizontalGap / 2).roundToInt(), y.roundToInt(), drawn.roundToInt(), (rowHeight - gap).toInt(), touch))
                 x += space
             }
             y += rowHeight

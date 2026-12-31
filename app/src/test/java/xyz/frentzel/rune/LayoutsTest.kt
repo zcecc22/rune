@@ -9,7 +9,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** Every key against a recording of HeliBoard v4.2: Caret's Key Row counts on these sizes. */
+/**
+ * The letters' places and the pads against a recording of HeliBoard v4.2, as Caret's Key Row counts on these
+ * sizes; the letter and symbol pages against the iPhone's.
+ */
 @RunWith(RobolectricTestRunner::class)
 class LayoutsTest {
     private val devices = mapOf(
@@ -26,18 +29,69 @@ class LayoutsTest {
     )
 
     @Test
-    fun `every key is where HeliBoard has it`() {
+    fun `letters and pads are where HeliBoard has them`() {
         val recorded = checkNotNull(javaClass.getResource("/heliboard-keys.txt")).readText()
             .split("## ").drop(1).map { it.trim().lines() }
-        assertEquals(32, recorded.size)
+        assertEquals(12, recorded.size)
         for (lines in recorded) {
             val (device, case, size) = lines.first().split(" ")
             RuntimeEnvironment.setQualifiers("en-rUS-${devices[device]}")
             val metrics = Metrics(RuntimeEnvironment.getApplication().resources, size.substringBefore("x").toInt())
             assertEquals("$device $case", size, "${metrics.width}x${metrics.height}")
             val keyboard = keyboard(metrics, case)
-            assertEquals("$device $case", lines.drop(1).joinToString("\n"), keyboard.keys.joinToString("\n", transform = ::describe))
+            if (case == "text/ALPHABET") {
+                val places = lines.drop(1).map { it.split("\t") }.map { listOf(it[1]) + it.subList(4, 9) }
+                assertEquals("$device $case", places, keyboard.keys.filter { it.spec.cap == Cap.LETTER }.map { listOf(it.spec.label) + describe(it).split("\t").subList(4, 9) })
+            } else {
+                assertEquals("$device $case", lines.drop(1).joinToString("\n"), keyboard.keys.joinToString("\n", transform = ::describe))
+            }
         }
+    }
+
+    private fun rows(field: Field, page: Page, shift: Shift = Shift.OFF) = Layouts.rows(field, page, shift).map { row ->
+        row.joinToString(" ") {
+            it.label ?: when (it.code) {
+                Code.SHIFT -> "shift"
+                Code.DELETE -> "delete"
+                Code.SPACE -> "space"
+                else -> "enter"
+            }
+        }
+    }
+
+    @Test
+    fun `the pages are the iPhone's`() {
+        val text = field(InputType.TYPE_CLASS_TEXT)
+        assertEquals(
+            listOf("Q W E R T Y U I O P", "A S D F G H J K L", "shift Z X C V B N M delete", ".?123 space enter"),
+            rows(text, Page.LETTERS, Shift.AUTO),
+        )
+        assertEquals(
+            listOf("1 2 3 4 5 6 7 8 9 0", "- / : ; ( ) $ & @ \"", "#+= . , ? ! ' delete", "ABC space enter"),
+            rows(text, Page.SYMBOLS),
+        )
+        assertEquals(
+            listOf("[ ] { } # % ^ * + =", "_ \\ | ~ < > € £ ¥ •", "123 . , ? ! ' delete", "ABC space enter"),
+            rows(text, Page.MORE_SYMBOLS),
+        )
+    }
+
+    @Test
+    fun `address fields keep their signs beside the space bar`() {
+        assertEquals(".?123 space @ . enter", rows(field(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS), Page.LETTERS).last())
+        assertEquals(".?123 space / . enter", rows(field(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI), Page.LETTERS).last())
+    }
+
+    @Test
+    fun `every row fills the keyboard and every printable ASCII character can be typed`() {
+        val text = field(InputType.TYPE_CLASS_TEXT)
+        val pages = listOf(Page.LETTERS to Shift.OFF, Page.LETTERS to Shift.ONCE, Page.SYMBOLS to Shift.OFF, Page.MORE_SYMBOLS to Shift.OFF)
+            .map { (page, shift) -> Layouts.rows(text, page, shift) }
+        for (row in pages.flatten().filterNot { row -> row.size == 9 && row.all { it.cap == Cap.LETTER } || row.any { it.width == KeySpec.FILL } }) {
+            assertEquals(1f, row.map { it.width }.sum(), 0.001f)
+        }
+        val typed = pages.flatten().flatten().flatMap { listOf(it.code) + it.popups?.keys.orEmpty().map { popup -> popup.code } }.toSet()
+        assertEquals(emptyList<Char>(), (' '..'~').filterNot { it.code in typed })
     }
 
     /** The numbers in Caret's `KeyRowTest`, on the same phone. */
@@ -81,30 +135,8 @@ class LayoutsTest {
         val text = InputType.TYPE_CLASS_TEXT
         val date = InputType.TYPE_CLASS_DATETIME
         var page = Page.LETTERS
-        var shift = Shift.OFF
         val field = when (case) {
             "text/ALPHABET" -> field(text)
-            "text/ALPHABET_MANUAL_SHIFTED" -> field(text).also { shift = Shift.ONCE }
-            "text/ALPHABET_AUTOMATIC_SHIFTED" -> field(text).also { shift = Shift.AUTO }
-            "text/ALPHABET_SHIFT_LOCKED" -> field(text).also { shift = Shift.LOCKED }
-            "text/SYMBOLS" -> field(text).also { page = Page.SYMBOLS }
-            "text/SYMBOLS_SHIFTED" -> field(text).also { page = Page.MORE_SYMBOLS }
-            "multiline" -> field(text or InputType.TYPE_TEXT_FLAG_MULTI_LINE, EditorInfo.IME_FLAG_NO_ENTER_ACTION)
-            "url" -> field(text or InputType.TYPE_TEXT_VARIATION_URI, EditorInfo.IME_ACTION_GO)
-            "email" -> field(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, EditorInfo.IME_ACTION_NEXT)
-            "password" -> field(text or InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE)
-            "action-none" -> field(text, EditorInfo.IME_ACTION_NONE)
-            "action-go" -> field(text, EditorInfo.IME_ACTION_GO)
-            "action-search" -> field(text, EditorInfo.IME_ACTION_SEARCH)
-            "action-send" -> field(text, EditorInfo.IME_ACTION_SEND)
-            "action-next" -> field(text, EditorInfo.IME_ACTION_NEXT)
-            "action-done" -> field(text, EditorInfo.IME_ACTION_DONE)
-            "action-previous" -> field(text, EditorInfo.IME_ACTION_PREVIOUS)
-            "action-navboth" -> field(
-                text,
-                EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NAVIGATE_NEXT or EditorInfo.IME_FLAG_NAVIGATE_PREVIOUS,
-            )
-            "custom" -> field(text, EditorInfo.IME_ACTION_GO, "Fly")
             "number" -> field(InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_DONE)
             "numberpw" -> field(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE)
             "date" -> field(date or InputType.TYPE_DATETIME_VARIATION_DATE, EditorInfo.IME_ACTION_DONE)
@@ -114,7 +146,7 @@ class LayoutsTest {
             "phonesym" -> field(InputType.TYPE_CLASS_PHONE, EditorInfo.IME_ACTION_DONE).also { page = Page.SYMBOLS }
             else -> error(case)
         }
-        return Keyboard(metrics, field, page, shift)
+        return Keyboard(metrics, field, page, Shift.OFF)
     }
 }
 

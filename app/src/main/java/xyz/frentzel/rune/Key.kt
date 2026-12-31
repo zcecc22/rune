@@ -57,6 +57,9 @@ class KeySpec(
     val icon: Int = 0,
     val hint: String? = null,
     val width: Float = 0.1f,
+    /** How much of [width] stays empty beside the key. It can be touched all the same. */
+    val blankBefore: Float = 0f,
+    val blankAfter: Float = 0f,
     val cap: Cap = Cap.LETTER,
     val popups: Popups? = null,
     val size: TextSize = if (label != null && label.codePointCount(0, label.length) > 1) TextSize.LABEL else TextSize.LETTER,

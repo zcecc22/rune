@@ -7,11 +7,12 @@ HeliBoard is based on OpenBoard (https://github.com/openboard-team/openboard), a
 Open Source Project's LatinIME keyboard, Copyright (C) 2008 onwards The Android Open Source Project,
 released under the Apache License, Version 2.0.
 
-Changes: forked and renamed in 2026, and reduced to a keyboard that types what is pressed. Its layouts,
-key sizes, touch handling, shift behaviour, popups and drawing are ported from HeliBoard's code to a small
-Kotlin app. Dictionaries, suggestions, correction, gesture typing, the toolbar, the clipboard, emoji,
-themes, other languages, screen reader support and most settings are gone. The colours are Selenized
-Dark's. The git history starts with HeliBoard's and records every change.
+Changes: forked and renamed in 2026, and reduced to a keyboard that types what is pressed. Its letter and
+symbol pages follow the iPhone's arrangement. The number and phone pads, key sizes, touch handling, shift
+behaviour, popups and drawing are ported from HeliBoard's code to a small Kotlin app. Dictionaries,
+suggestions, correction, gesture typing, the toolbar, the clipboard, emoji, themes, other languages,
+screen reader support and most settings are gone. The colours are Selenized Dark's. The git history
+starts with HeliBoard's and records every change.
 
 Rune is developed with the help of an AI coding assistant. The code it is ported from is the work of
 the HeliBoard, OpenBoard and AOSP contributors; Rune is not affiliated with or endorsed by any of them.

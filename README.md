@@ -20,8 +20,8 @@ isn't affiliated with it ([credits](#credits)).
 
 ## What it does
 
-- An English (US) QWERTY keyboard, with symbols, number and phone pads.
-- Hold a key for its symbol and accents. Slide to another one, or off the popup to cancel.
+- An English (US) QWERTY keyboard with the iPhone's letter and symbol pages, and number and phone pads.
+- Hold a letter for its accents, or a symbol for others like it. Slide to another one, or off the popup to cancel.
 - Shift, caps lock (tap Shift twice, or hold it) and automatic capitals where the app asks for them.
 - Delete that takes a whole character at a time, emoji included, and repeats when held.
 - An Enter key that does what the field needs: go, search, send, next, done or a new line.
@@ -81,7 +81,7 @@ releases.
 ## Credits
 
 Rune is [HeliBoard](https://github.com/HeliBorg/HeliBoard) 4.2 with most of it taken away. The
-layouts, key sizes, look and feel under the finger are the work of the
+number and phone pads, key sizes, look and feel under the finger are the work of the
 [HeliBoard contributors](https://github.com/HeliBorg/HeliBoard/graphs/contributors), of
 [OpenBoard](https://github.com/openboard-team/openboard) before them, and of the Android Open Source
 Project's keyboard before that. Thank you.

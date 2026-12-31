@@ -117,7 +117,7 @@ class TypingTest {
     @Test
     fun `types what is pressed and nothing else`() {
         open()
-        tap("t", "e", "h", "space", "space", "i", ".")
+        tap("t", "e", "h", "space", "space", "i", ".?123", ".")
         assertEquals("teh  i.", text)
         assertEquals(-1, android.view.inputmethod.BaseInputConnection.getComposingSpanStart(edit.text))
     }
@@ -126,7 +126,7 @@ class TypingTest {
     fun `capitals start a sentence`() {
         open(sentences)
         assertEquals(Shift.AUTO, shift)
-        tap("H", "i", ".", "space")
+        tap("H", "i", ".?123", ".", "space")
         assertEquals(Shift.AUTO, shift)
         tap("Y", "o")
         assertEquals("Hi. Yo", text)
@@ -211,9 +211,9 @@ class TypingTest {
     @Test
     fun `space after a symbol goes back to letters`() {
         open()
-        tap("?123", "1", "space")
+        tap(".?123", "1", "space")
         assertEquals(Page.LETTERS, page)
-        tap("?123", "space")
+        tap(".?123", "space")
         assertEquals(Page.SYMBOLS, page)
         tap("ABC", "a")
         assertEquals("1  a", text)
@@ -222,7 +222,7 @@ class TypingTest {
     @Test
     fun `sliding from the symbols key types one symbol`() {
         open()
-        press("?123")
+        press(".?123")
         val at = key("@")
         move(at.x + 10f, view.keyboardTop + at.y + 10f)
         lift()
@@ -249,13 +249,16 @@ class TypingTest {
         pass(400)
         assertEquals("", text)
         lift()
-        assertEquals("!", text)
+        assertEquals("ñ", text)
         press("s")
         pass(400)
-        val s = key("s")
-        move(s.x + s.width * 1.5f, view.keyboardTop + s.y + s.height / 2f)
         lift()
-        assertEquals("!ß", text)
+        press("e")
+        pass(400)
+        val e = key("e")
+        move(e.x + e.width * 1.5f, view.keyboardTop + e.y + e.height / 2f)
+        lift()
+        assertEquals("ñßè", text)
     }
 
     @Test
@@ -375,7 +378,7 @@ class TypingTest {
     @Test
     fun `a touch on the symbols key that Android takes away goes back`() {
         open()
-        press("?123")
+        press(".?123")
         takeAway()
         assertEquals(Page.LETTERS, page)
     }
@@ -387,7 +390,7 @@ class TypingTest {
         move(500f, 10f)
         lift()
         assertEquals(Shift.OFF, shift)
-        press("?123")
+        press(".?123")
         val at = key("@")
         move(at.x + 10f, view.keyboardTop + at.y + 10f)
         lift()
@@ -398,7 +401,7 @@ class TypingTest {
     @Test
     fun `leaving the popups ends a slide from the symbols key`() {
         open()
-        press("?123")
+        press(".?123")
         val one = key("1")
         move(one.x + 10f, view.keyboardTop + one.y + 10f)
         pass(1000)
@@ -411,7 +414,7 @@ class TypingTest {
     @Test
     fun `with caps lock a slide between symbols still goes back`() {
         open()
-        tap("shift", "shift", "?123")
+        tap("shift", "shift", ".?123")
         press("shift")
         val tilde = key("~")
         move(tilde.x + 10f, view.keyboardTop + tilde.y + 10f)
@@ -433,7 +436,7 @@ class TypingTest {
         lift(0)
         move(20f, view.keyboardTop + 40f, 1)
         lift(1)
-        assertEquals("ab!", text)
+        assertEquals("abñ", text)
     }
 
     @Test
@@ -485,5 +488,30 @@ class TypingTest {
         down.removeAll { it.first == 1 }
         lift(0)
         assertEquals("a", text)
+    }
+
+    @Test
+    fun `an apostrophe goes back to letters`() {
+        open()
+        tap("d", "o", "n", ".?123", "'", "t")
+        assertEquals("don't", text)
+        tap(".?123")
+        press("#+=")
+        val at = key("'")
+        move(at.x + 10f, view.keyboardTop + at.y + 10f)
+        lift()
+        assertEquals("don't'", text)
+        assertEquals(Page.LETTERS, page)
+    }
+
+    @Test
+    fun `a backtick stays on the symbols`() {
+        open()
+        tap(".?123")
+        press("'")
+        pass(400)
+        lift()
+        assertEquals("`", text)
+        assertEquals(Page.SYMBOLS, page)
     }
 }

@@ -83,6 +83,8 @@ class RenderTest {
             picture("symbols")
             show(field(text), Page.MORE_SYMBOLS, Shift.OFF)
             picture("more-symbols")
+            show(field(text or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, EditorInfo.IME_ACTION_NEXT), Page.LETTERS, Shift.OFF)
+            picture("email")
             show(field(InputType.TYPE_CLASS_NUMBER, EditorInfo.IME_ACTION_NEXT), Page.LETTERS, Shift.OFF)
             picture("number")
             show(field(InputType.TYPE_CLASS_PHONE, EditorInfo.IME_ACTION_DONE), Page.LETTERS, Shift.OFF)

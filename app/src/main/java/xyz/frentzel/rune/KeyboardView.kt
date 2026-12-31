@@ -177,7 +177,7 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
 
     private fun drawKey(canvas: Canvas, key: Key, isPressed: Boolean) {
         val spec = key.spec
-        val rounded = if (spec.cap == Cap.FUNCTION || spec.cap == Cap.ENTER) key.height / 2f else CORNER * density
+        val rounded = CORNER * density
         box.set(key.x.toFloat(), key.y.toFloat(), (key.x + key.width).toFloat(), (key.y + key.height).toFloat())
         fill.color = Selenized.BG_0
         canvas.drawRoundRect(box, rounded, rounded, fill)
@@ -224,13 +224,7 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
         } else {
             text.textAlign = Paint.Align.CENTER
             val ascent = -text.ascent()
-            val right = (key.x + key.width).toFloat()
-            if (spec.cap == Cap.FUNCTION) {
-                canvas.drawText(hint, right - ascent, key.y + ascent * 1.5f, text)
-            } else {
-                val half = max(text.measureText("8"), text.measureText(hint)) / 2
-                canvas.drawText(hint, right - HINT_PADDING * density - half, key.y + ascent + HINT_DROP * referenceHeight(), text)
-            }
+            canvas.drawText(hint, key.x + key.width - ascent, key.y + ascent * 1.5f, text)
         }
     }
 
@@ -319,7 +313,6 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
     private companion object {
         /** Sizes in dp. */
         const val CORNER = 10f
-        const val HINT_PADDING = 3f
         const val PREVIEW_WIDTH = 35f
         const val PREVIEW_PADDING = 5f
         const val PREVIEW_BELOW = 60f
@@ -332,6 +325,5 @@ class KeyboardView(context: Context, private val listener: KeyListener) : View(c
         /** In widths or heights of an M. */
         const val LABEL_SHIFT = 0.8f
         const val HINT_SHIFT = 3f
-        const val HINT_DROP = 0.15f
     }
 }

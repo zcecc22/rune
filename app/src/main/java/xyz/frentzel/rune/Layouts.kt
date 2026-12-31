@@ -21,22 +21,28 @@ enum class Shift {
     LOCKED,
 }
 
-/** The keys of every page, row by row: HeliBoard's QWERTY and symbols, for US English. */
+/** The keys of every page, row by row: the iPhone's letters and symbols, and HeliBoard's number and phone pads. */
 object Layouts {
-    private const val NUMBERS = "1234567890"
-    private const val SHIFTED_NUMBERS = "!@#$%^&*()"
+    /** Shift and Delete: a key and a half, less the space that sets them off from the letters. */
     private const val WIDE = 0.15f
+    private const val SET_OFF = 0.02f
+
+    /** The keys beside the space bar. */
+    private const val SIDE = 0.25f
+
+    /** The five signs between Shift and Delete on the symbol pages. */
+    private const val SIGN = 0.14f
 
     /** Number pads: three wide columns, and a narrow one for the functions. */
     private const val PAD_FUNCTION = 0.17f
     private const val PAD_KEY = (1f - PAD_FUNCTION) / 3
 
-    /** Letters of the top, middle and bottom row, with the symbol each one offers on a long press. */
-    private val letters = listOf("qwertyuiop" to "%\\|=[]<>{}", "asdfghjkl" to "@#\$_&-+()", "zxcvbnm" to "*\"':;!?")
+    private val letters = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 
+    /** The iPhone's, with the likeliest first: it opens under the finger. */
     private val accents = mapOf(
-        'e' to "éèêëē", 'u' to "úûüùū", 'i' to "íîïīì", 'o' to "óôöòœøōõ", 'a' to "àáâäæãåā",
-        's' to "ß", 'c' to "ç", 'n' to "ñ",
+        'e' to "éèêëēėę", 'y' to "ÿ", 'u' to "úûüùū", 'i' to "íîïīìį", 'o' to "óôöòœøōõ", 'a' to "àáâäæãåā",
+        's' to "ßśš", 'l' to "ł", 'z' to "žźż", 'c' to "çćč", 'n' to "ñń",
     )
 
     private val domains = Popups(
@@ -56,14 +62,10 @@ object Layouts {
 
     private fun letters(field: Field, shift: Shift): List<List<KeySpec>> {
         val upper = shift != Shift.OFF
-        val numbers = if (shift == Shift.ONCE || shift == Shift.LOCKED) SHIFTED_NUMBERS else NUMBERS
-        val (top, middle, bottom) = letters.mapIndexed { row, (keys, symbols) ->
-            keys.mapIndexed { i, letter ->
-                val label = if (upper) capital(letter) else letter.toString()
-                val hint = if (row == 0) numbers[i] else symbols[i]
-                val offered = (if (row == 0) "$hint${symbols[i]}" else "$hint").map { it.toString() } +
-                    accents[letter].orEmpty().map { if (upper) capital(it) else it.toString() }
-                character(label, Popups(offered.map(::popup)), hint = hint.toString())
+        val (top, middle, bottom) = letters.map { row ->
+            row.map { letter ->
+                val offered = accents[letter]?.map { popup(if (upper) capital(it) else it.toString()) }
+                character(if (upper) capital(letter) else letter.toString(), offered?.let { Popups(it) })
             }
         }
         val shiftIcon = when (shift) {
@@ -72,53 +74,41 @@ object Layouts {
             Shift.LOCKED -> R.drawable.key_shift_locked
         }
         val capsLock = Popups(listOf(PopupKey(Code.CAPS_LOCK)), instant = true)
-        val shiftKey = KeySpec(Code.SHIFT, icon = shiftIcon, width = WIDE, cap = Cap.FUNCTION, popups = capsLock)
-        val left = when (field.kind) {
-            Field.Kind.EMAIL -> punctuation("@", Popups(listOf(popup(","))))
-            Field.Kind.URL -> punctuation("/", Popups(listOf(popup(","))))
-            else -> punctuation(",")
+        val shiftKey = KeySpec(Code.SHIFT, icon = shiftIcon, width = WIDE, blankAfter = SET_OFF, cap = Cap.FUNCTION, popups = capsLock)
+        val extra = when (field.kind) {
+            Field.Kind.EMAIL -> listOf(punctuation("@"), punctuation(".", domains))
+            Field.Kind.URL -> listOf(punctuation("/"), punctuation(".", domains))
+            else -> emptyList()
         }
-        val period = when (field.kind) {
-            Field.Kind.EMAIL, Field.Kind.URL -> domains
-            else -> Popups(",?!#)(/;'@:-\"+%&".map { popup(it.toString()) }, columns = 8, fixedColumns = true)
-        }
-        return listOf(
-            top, middle, listOf(shiftKey) + bottom + delete(WIDE),
-            bottomRow(field, "?123", left, punctuation(".", period)),
-        )
+        return listOf(top, middle, listOf(shiftKey) + bottom + delete(), bottomRow(field, ".?123", extra))
     }
 
     /** One capital: Java makes two letters of ß. */
     private fun capital(letter: Char) = if (letter == 'ß') "ẞ" else letter.toString().uppercase(Locale.US)
 
     private fun symbols(field: Field) = listOf(
-        listOf("1¹½⅓¼⅛%", "2²⅔\\", "3³¾⅜|", "4⁴=", "5⁵⅝[", "6⁶]", "7⁷⅞<", "8⁸>", "9⁹{", "0⁰ⁿ∅}").map(::symbol),
-        listOf(symbol("@"), symbol("#"), symbol("$£¢€¥₱"), symbol("_%‰"), symbol("&"), symbol("-–⁻—·"), symbol("+±⁺"),
-            symbol("(⁽<{[", fixed = true), symbol(")⁾>}]", fixed = true), symbol("/")),
-        listOf(function(Code.SHIFT, "= \\ <", WIDE)) +
-            listOf(symbol("*†‡★"), symbol("\"„“”«»", fixed = true), symbol("'‚‘’‹›", fixed = true),
-                symbol(":"), symbol(";"), symbol("!¡"), symbol("?¿")) +
-            delete(WIDE),
-        bottomRow(field, "ABC", punctuation(","), punctuation(".", Popups(listOf(popup("…"))))),
+        listOf("1¹½⅓¼⅛", "2²⅔", "3³¾⅜", "4⁴", "5⁵⅝", "6⁶", "7⁷⅞", "8⁸", "9⁹", "0°⁰ⁿ∅′″").map(::symbol),
+        listOf(symbol("-–—⁻·"), symbol("/\\÷"), symbol(":"), symbol(";"), symbol("(⁽<{[", fixed = true), symbol(")⁾>}]", fixed = true),
+            symbol("$€£¥¢₱"), symbol("&§¶©®™"), symbol("@"), symbol("\"„“”«»", fixed = true)),
+        signs("#+="),
+        bottomRow(field, "ABC"),
     )
 
     private fun moreSymbols(field: Field) = listOf(
-        listOf("~", "`", "|", "•♪♥♠♦♣", "√", "πΠ", "÷", "×", "¶§", "∆").map(::symbol),
-        listOf("£", "¢", "€", "¥", "^↑↓←→", "°′″", "=≠⁼≈∞", "{", "}").map(::symbol),
-        listOf(function(Code.SHIFT, "?123", WIDE)) +
-            listOf("\\", "©", "®", "™", "%℅", "[", "]").map(::symbol) +
-            delete(WIDE),
-        bottomRow(
-            field, "ABC",
-            punctuation("<", Popups("‹≤«".map { popup(it.toString()) })),
-            punctuation(">", Popups("›≥»…".map { popup(it.toString()) })),
-        ),
+        listOf("[", "]", "{", "}", "#", "%‰℅", "^↑↓←→", "*×†‡★", "+±⁺", "=≠≈∞⁼").map(::symbol),
+        listOf("_", "\\", "|", "~√πΠ∆", "<‹≤«", ">›≥»", "€", "£", "¥", "•♪♥♠♦♣").map(::symbol),
+        signs("123"),
+        bottomRow(field, "ABC"),
     )
 
-    private fun bottomRow(field: Field, switch: String, left: KeySpec, right: KeySpec) = listOf(
-        function(Code.SYMBOLS, switch, WIDE), left,
-        KeySpec(Code.SPACE, width = KeySpec.FILL, cap = Cap.SPACE), right, enter(field, WIDE),
-    )
+    /** The third row of both symbol pages. The apostrophe has the backtick, as on the iPhone. */
+    private fun signs(switch: String) =
+        listOf(KeySpec(Code.SHIFT, switch, width = WIDE, blankAfter = SET_OFF, cap = Cap.FUNCTION)) +
+            listOf(".…", ",", "?¿", "!¡", "'`’‘‚‹›").map { symbol(it, width = SIGN) } + delete()
+
+    private fun bottomRow(field: Field, switch: String, extra: List<KeySpec> = emptyList()) =
+        listOf(KeySpec(Code.SYMBOLS, switch, width = SIDE, cap = Cap.FUNCTION), KeySpec(Code.SPACE, width = KeySpec.FILL, cap = Cap.SPACE)) +
+            extra + enter(field, SIDE)
 
     private fun number(field: Field): List<List<KeySpec>> {
         val meridiem = Popups(listOf("AM", "PM").map { PopupKey(Code.TEXT, it, it) }, words = true)
@@ -165,7 +155,7 @@ object Layouts {
     ) = listOf(
         first + minus,
         second + KeySpec(Code.SPACE, icon = R.drawable.key_space, width = PAD_FUNCTION, cap = Cap.FUNCTION),
-        third + delete(PAD_FUNCTION),
+        third + delete(PAD_FUNCTION, blank = 0f),
         fourth + enter(field, PAD_FUNCTION),
     )
 
@@ -179,28 +169,27 @@ object Layouts {
 
     private fun popup(label: String) = PopupKey(label.codePointAt(0), label)
 
-    private fun character(label: String, popups: Popups?, hint: String? = null) =
-        KeySpec(label.codePointAt(0), label, hint = hint, popups = popups, preview = true)
+    private fun character(label: String, popups: Popups?, width: Float = 0.1f) =
+        KeySpec(label.codePointAt(0), label, width = width, popups = popups, preview = true)
 
     /** A key for the first character, which offers the others. */
     private fun symbol(characters: String) = symbol(characters, fixed = false)
 
-    private fun symbol(characters: String, fixed: Boolean): KeySpec {
+    private fun symbol(characters: String, fixed: Boolean = false, width: Float = 0.1f): KeySpec {
         val offered = characters.drop(1).map { popup(it.toString()) }
         val popups = when {
             offered.isEmpty() -> null
             fixed -> Popups(offered, columns = offered.size, fixedColumns = true, fixedOrder = true)
             else -> Popups(offered)
         }
-        return character(characters.take(1), popups)
+        return character(characters.take(1), popups, width)
     }
 
     private fun punctuation(label: String, popups: Popups? = null) =
         KeySpec(label.codePointAt(0), label, cap = Cap.FUNCTION, popups = popups, preview = true)
 
-    private fun function(code: Int, label: String, width: Float) = KeySpec(code, label, width = width, cap = Cap.FUNCTION)
-
-    private fun delete(width: Float) = KeySpec(Code.DELETE, icon = R.drawable.key_delete, width = width, cap = Cap.FUNCTION)
+    private fun delete(width: Float = WIDE, blank: Float = SET_OFF) =
+        KeySpec(Code.DELETE, icon = R.drawable.key_delete, width = width, blankBefore = blank, cap = Cap.FUNCTION)
 
     private fun enter(field: Field, width: Float): KeySpec {
         val previous = PopupKey(Code.PREVIOUS, icon = R.drawable.key_previous).takeIf { field.offersPrevious }

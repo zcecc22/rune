@@ -91,10 +91,12 @@ class ShiftState(
     /** After a key typed something. */
     fun onInput(code: Int) {
         chosen = false
-        // A space after a symbol goes back to letters.
+        // A space after a symbol goes back to letters, and so does an apostrophe: "don't" goes on with one.
         if (page != Page.LETTERS) {
-            if (code == Code.SPACE || code == Code.ENTER) {
-                if (typedSymbol) open(Page.LETTERS)
+            if (code == '\''.code || typedSymbol && (code == Code.SPACE || code == Code.ENTER)) {
+                // Also where letting go of a key would go back to.
+                previousPage = Page.LETTERS
+                open(Page.LETTERS)
             } else if (code > Code.SPACE || code == Code.TEXT) typedSymbol = true
         }
         update()

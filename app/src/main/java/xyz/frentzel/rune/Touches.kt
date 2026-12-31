@@ -1,0 +1,308 @@
+/*
+ * Copyright (C) 2010 The Android Open Source Project
+ * Copyright (C) HeliBoard contributors
+ * Copyright (C) 2026 Rune Board contributors
+ * SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
+ */
+package xyz.frentzel.rune
+
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+
+/** What the keys do. Every call comes from the main thread. */
+interface KeyListener {
+    /** [repeat] counts up while Delete is held; [fingers] is how many are down. */
+    fun onPress(code: Int, repeat: Int, fingers: Int)
+    fun onInput(code: Int, text: String?, repeat: Int)
+    fun onRelease(code: Int, sliding: Boolean)
+
+    /** The finger that slid from Shift or the symbols key onto another key was lifted. */
+    fun onSlideEnd()
+    fun onLongPress()
+
+    /** Shows Android's keyboard picker. */
+    fun onPickKeyboard()
+}
+
+/** What the fingers are touching. */
+interface TouchTarget {
+    val keyboard: Keyboard
+    fun showPressed(key: Key)
+    fun showReleased(key: Key)
+    fun openPopups(key: Key): PopupPanel?
+    fun popupsChanged()
+    fun closePopups()
+}
+
+/**
+ * Turns touches into key presses, as AOSP's `PointerTracker` does on phones. Each finger has a
+ * [Pointer]. A key types when it is let go or when the next finger lifts, whichever is first, so
+ * fast typing with two thumbs keeps its order.
+ */
+class Touches(private val target: TouchTarget, private val listener: KeyListener, private val slop: Float) {
+    private val handler = Handler(Looper.getMainLooper())
+    private val pointers = HashMap<Int, Pointer>()
+
+    /** The fingers that are down, oldest first. */
+    private val down = ArrayList<Pointer>()
+
+    /** Counts keyboards shown, so a press can tell that it changed the keys under the finger. */
+    private var shown = 0
+
+    /** The press that locks capitals must not also start a long press. */
+    private var ignoreShiftLongPress = false
+
+    fun onKeyboardShown() {
+        shown++
+    }
+
+    fun suppressShiftLongPress() {
+        ignoreShiftLongPress = true
+    }
+
+    fun onTouch(event: MotionEvent, offsetX: Int, offsetY: Int) {
+        val index = event.actionIndex
+        val pointer = pointers.getOrPut(event.getPointerId(index)) { Pointer() }
+        val x = event.getX(index).toInt() - offsetX
+        val y = event.getY(index).toInt() - offsetY
+        // While a panel is open only its own finger counts.
+        val panelOwner = down.singleOrNull()?.takeIf { it.panel != null }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> if (panelOwner == null) pointer.onDown(x, y)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> if (panelOwner == null || panelOwner === pointer) pointer.onUp(x, y)
+            MotionEvent.ACTION_CANCEL -> cancel()
+            MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
+                val moved = pointers[event.getPointerId(i)] ?: continue
+                if (panelOwner == null || panelOwner === moved) {
+                    moved.onMove(event.getX(i).toInt() - offsetX, event.getY(i).toInt() - offsetY)
+                }
+            }
+        }
+    }
+
+    /** Forgets every touch without typing anything. */
+    fun cancel() {
+        down.clear()
+        pointers.values.forEach { it.onCancel() }
+        pointers.clear()
+    }
+
+    private inner class Pointer {
+        var key: Key? = null
+        var panel: PopupPanel? = null
+        private var x = 0
+        private var y = 0
+
+        /** The finger has left the key it came down on. */
+        private var dragging = false
+
+        /** ... and that key was Shift or the symbols key, which holds until the finger lifts. */
+        private var sliding = false
+
+        /** Nothing more comes of this touch. */
+        private var spent = true
+        private var repeating = false
+        private val longPress = Runnable { onLongPress() }
+        private var repeat: Runnable? = null
+
+        fun onDown(px: Int, py: Int) {
+            if (target.keyboard.keyAt(px, py)?.spec?.isModifier == true) letGo(down.toList())
+            down += this
+            x = px
+            y = py
+            spent = false
+            dragging = false
+            sliding = false
+            key = target.keyboard.keyAt(px, py)
+            var pressed = key ?: return
+            if (press(pressed, 0)) {
+                pressed = target.keyboard.keyAt(px, py) ?: return
+                key = pressed
+            }
+            if (pressed.spec.repeats) startRepeat(1, REPEAT_START)
+            startLongPress(pressed)
+            target.showPressed(pressed)
+        }
+
+        fun onMove(px: Int, py: Int) {
+            x = px
+            y = py
+            if (spent) return
+            panel?.let {
+                if (it.select(px, py)) {
+                    target.popupsChanged()
+                } else {
+                    // The way to change your mind: nothing is typed.
+                    closePanel()
+                    spent = true
+                }
+                return
+            }
+            val old = key
+            val new = target.keyboard.keyAt(px, py)
+            if (old != null) {
+                if (new === old || old.squaredDistanceTo(px, py) < slop * slop) return
+                target.showReleased(old)
+                release(old, sliding = true)
+                if (!dragging) sliding = old.spec.isModifier && !(old.code == Code.SHIFT && target.keyboard.shift == Shift.LOCKED)
+                dragging = true
+                stopTimers()
+                key = null
+            }
+            if (new == null) return
+            key = if (press(new, 0)) target.keyboard.keyAt(px, py) else new
+            key?.let {
+                startLongPress(it)
+                target.showPressed(it)
+            }
+        }
+
+        fun onUp(px: Int, py: Int) {
+            if (this in down) {
+                // A modifier finishes everything else first; other keys only what came before them.
+                val others = if (key?.spec?.isModifier == true) down - this else down.takeWhile { it !== this }.filter { it.key?.spec?.isModifier != true }
+                letGo(others)
+            }
+            finish(px, py)
+            down -= this
+        }
+
+        private fun letGo(others: List<Pointer>) = others.forEach {
+            down -= it
+            it.finish(it.x, it.y)
+            it.spent = true
+        }
+
+        private fun finish(px: Int, py: Int) {
+            stopTimers()
+            val wasDragging = dragging
+            val wasSliding = sliding
+            val wasRepeating = repeating
+            val last = key
+            dragging = false
+            sliding = false
+            repeating = false
+            key = null
+            last?.let(target::showReleased)
+            val open = panel
+            if (open != null) {
+                open.select(px, py)
+                closePanel()
+                if (!spent) open.selected?.let { listener.onInput(it.key.code, it.key.text, 0) }
+            } else {
+                if (spent || last == null) return
+                // It typed while it was held.
+                if (last.spec.repeats && wasRepeating && !wasDragging) return
+                listener.onInput(last.code, last.spec.text, 0)
+                release(last, sliding = false)
+            }
+            if (wasSliding) listener.onSlideEnd()
+        }
+
+        fun onCancel() {
+            spent = true
+            stopTimers()
+            repeating = false
+            key?.let(target::showReleased)
+            key = null
+            closePanel()
+        }
+
+        /** Whether the press changed the keyboard, so that another key may be under the finger. */
+        private fun press(pressed: Key, count: Int): Boolean {
+            if (dragging && pressed.spec.isModifier) return false
+            val before = shown
+            listener.onPress(pressed.code, count, down.size)
+            return shown != before
+        }
+
+        private fun release(released: Key, sliding: Boolean) {
+            if (dragging && released.spec.isModifier) return
+            listener.onRelease(released.code, sliding)
+        }
+
+        private fun startRepeat(count: Int, delay: Long) {
+            val next = Runnable {
+                val held = key?.takeIf { it.spec.repeats } ?: return@Runnable
+                repeating = true
+                startRepeat(count + 1, REPEAT_EVERY)
+                press(held, count)
+                listener.onInput(held.code, held.spec.text, count)
+            }
+            repeat = next
+            handler.postDelayed(next, delay)
+        }
+
+        private fun startLongPress(pressed: Key) {
+            // Holding Shift while typing isn't a long press on Shift.
+            pointers.values.forEach { if (it.key?.spec?.isModifier == true) handler.removeCallbacks(it.longPress) }
+            if (!pressed.spec.hasLongPress) return
+            val isShift = pressed.code == Code.SHIFT
+            if (dragging && (isShift || pressed.spec.popups == null)) return
+            if (isShift && ignoreShiftLongPress) {
+                ignoreShiftLongPress = false
+                return
+            }
+            val delay = when {
+                isShift || pressed.code == Code.SPACE -> LONG_PRESS * 3 / 2
+                sliding -> LONG_PRESS * 3
+                else -> LONG_PRESS
+            }
+            handler.postDelayed(longPress, delay)
+        }
+
+        private fun onLongPress() {
+            val held = key ?: return
+            if (panel != null || spent) return
+            listener.onLongPress()
+            val popups = held.spec.popups
+            when {
+                popups == null -> {
+                    stop(held)
+                    listener.onPickKeyboard()
+                    listener.onRelease(held.code, sliding = false)
+                }
+                popups.instant -> {
+                    stop(held)
+                    val popup = popups.keys.first()
+                    listener.onPress(popup.code, 0, 1)
+                    listener.onInput(popup.code, popup.text, 0)
+                    listener.onRelease(popup.code, sliding = false)
+                }
+                else -> {
+                    target.showReleased(held)
+                    panel = target.openPopups(held)?.also { it.select(x, y) }
+                    target.popupsChanged()
+                }
+            }
+        }
+
+        private fun stop(held: Key) {
+            stopTimers()
+            dragging = false
+            sliding = false
+            spent = true
+            target.showReleased(held)
+            down -= this
+        }
+
+        private fun closePanel() {
+            if (panel == null) return
+            panel = null
+            target.closePopups()
+        }
+
+        private fun stopTimers() {
+            handler.removeCallbacks(longPress)
+            repeat?.let(handler::removeCallbacks)
+            repeat = null
+        }
+    }
+
+    private companion object {
+        const val LONG_PRESS = 300L
+        const val REPEAT_START = 400L
+        const val REPEAT_EVERY = 50L
+    }
+}

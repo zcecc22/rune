@@ -1,17 +1,22 @@
 *.iml
-.idea
 .gradle
-.kotlin
-local.properties
+/.idea/
 .DS_Store
-Gemfile
-build
-app/build
-app/release
-app/.cxx
-app/.attach_*
-fastlane/Appfile
-tools/*.txt
-*.patch
-*.diff
-*.sh
+build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.kotlin/
+
+# Release signing - never committed. See docs/RELEASING.md.
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# Working notes. Kept on disk, out of the repository, except the published docs below.
+docs/*
+!docs/logo.svg
+!docs/RELEASING.md
+/scripts/

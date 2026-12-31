@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">Rune Board</title>
+  <!-- The app icon (res/drawable/ic_launcher_foreground.xml) on its bg_0 ground, same path. -->
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="#103C48"/>
+  <path fill="none" stroke="#41C7B9" stroke-width="8" stroke-linejoin="miter" d="M42,30 V78 M42,33 L64,43 L42,57 L66,78"/>
+</svg>

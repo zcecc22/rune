@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2011 The Android Open Source Project
+    Copyright (C) HeliBoard contributors
+    SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
+-->
+<!-- HeliBoard v4.2's sizes at its default settings. Frozen: see Metrics. -->
+<resources>
+    <dimen name="keyboard_height">176dp</dimen>
+    <fraction name="keyboard_max_height">46%</fraction>
+    <fraction name="keyboard_min_height">45%</fraction>
+    <fraction name="keyboard_top_padding">2.727%</fraction>
+    <fraction name="keyboard_bottom_padding">0%</fraction>
+    <fraction name="key_vertical_gap">4.85%</fraction>
+    <fraction name="key_horizontal_gap">0.92%</fraction>
+    <fraction name="text_letter">65%</fraction>
+    <fraction name="text_large">90%</fraction>
+    <fraction name="text_label">40%</fraction>
+    <fraction name="text_hint">30%</fraction>
+    <fraction name="text_hint_beside">30%</fraction>
+    <fraction name="text_preview">90%</fraction>
+    <dimen name="key_slop">8dp</dimen>
+    <dimen name="popup_slide">53.76dp</dimen>
+    <dimen name="popup_lift">22.4dp</dimen>
+    <dimen name="popup_padding">8dp</dimen>
+</resources>

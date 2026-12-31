@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/page"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="24dp"
+        android:paddingVertical="24dp">
+
+        <TextView
+            style="@style/Row"
+            android:text="@string/app_name"
+            android:textColor="@color/cyan"
+            android:textSize="24sp" />
+
+        <Switch
+            android:id="@+id/vibration"
+            style="@style/Row"
+            android:text="@string/vibration" />
+
+        <Switch
+            android:id="@+id/sound"
+            style="@style/Row"
+            android:text="@string/sound" />
+
+        <Switch
+            android:id="@+id/key_popup"
+            style="@style/Row"
+            android:text="@string/key_popup" />
+
+        <TextView
+            style="@style/Row"
+            android:layout_marginTop="16dp"
+            android:text="@string/about"
+            android:textColor="@color/cyan"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/version"
+            style="@style/Row" />
+
+        <TextView
+            android:id="@+id/show_licences"
+            style="@style/Row"
+            android:background="?android:attr/selectableItemBackground"
+            android:text="@string/licences" />
+
+        <TextView
+            android:id="@+id/licences"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/fg_0"
+            android:textIsSelectable="true"
+            android:textSize="12sp"
+            android:typeface="monospace"
+            android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>

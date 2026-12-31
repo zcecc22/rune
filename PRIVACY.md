@@ -33,7 +33,7 @@ None.
 
 ## Data deletion
 
-Turning off "Adapt to my typing" in Rune's settings erases your aim and your words. Uninstalling Rune
+Turning off "Adapt to My Typing" in Rune's settings erases your aim and your words. Uninstalling Rune
 removes everything.
 
 ## Changes to this policy

@@ -2,10 +2,10 @@
 <resources>
     <string name="app_name">Rune Board</string>
     <string name="subtype">English (US)</string>
-    <string name="vibration">Vibrate on keypress</string>
-    <string name="sound">Sound on keypress</string>
-    <string name="key_popup">Popup on keypress</string>
-    <string name="adapt">Adapt to my typing</string>
+    <string name="vibration">Vibrate on Keypress</string>
+    <string name="sound">Sound on Keypress</string>
+    <string name="key_popup">Popup on Keypress</string>
+    <string name="adapt">Adapt to My Typing</string>
     <string name="adapt_about">Learns where your thumbs land and the words you type, to tell which letter you mean. It all stays on this phone. Turning this off forgets it.</string>
     <string name="about">About</string>
     <string name="version">Version %1$s, based on HeliBoard 4.2</string>

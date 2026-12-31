@@ -56,7 +56,7 @@ letter afterwards:
 This also works in terminals. For it, Rune saves the averages of your aim and up to 1,000 words you typed, on
 your phone only. It learns nothing in password fields, in private browsing, or from anything with a digit or
 a capital in the middle. **But a terminal doesn't say when it asks for a password:** one made only of small
-letters would be saved like any word. "Adapt to my typing" in the settings turns all of this off and forgets it.
+letters would be saved like any word. "Adapt to My Typing" in the settings turns all of this off and forgets it.
 
 ## What it doesn't do
 

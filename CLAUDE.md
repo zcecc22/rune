@@ -97,5 +97,5 @@ HeliBoard's code was ported, not pruned: `git show 0c60dffb:PATH` (HeliBoard v4.
 - The keyboard's ground behind the navigation bar, with gestures and with three buttons, on Android 12 to 14 and 15+.
 - No chevron or switch button under the keys with gestures on Android 13+, and the keys clear of the handle
   and of the screen's rounded corners, in portrait and landscape.
-- Whether "Adapt to my typing" really makes fewer typos over some days, in Caret too: simulated thumbs only so far.
+- Whether "Adapt to My Typing" really makes fewer typos over some days, in Caret too: simulated thumbs only so far.
 - CI's `device` job types on an Android 15 emulator only: other versions and real phones are unproven.
